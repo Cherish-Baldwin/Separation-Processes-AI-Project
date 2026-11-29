@@ -22,11 +22,14 @@ def _(mo):
         "compressed vapor is condensed back into the evaporator to supply the "
         "heat of evaporation — so the main operating cost is compressor "
         "electricity, not steam.\n\n"
-        "Move the sliders and every result below updates live. The interesting "
-        "design question is the trade-off: a **low** pressure ratio is cheap to "
-        "run (OpEx) but gives a tiny temperature driving force, so the heat "
-        "exchanger area — and equipment cost (CapEx) — explodes. A **high** "
-        "pressure ratio does the opposite."
+        "**Start with a real process:** pick an industrial preset below "
+        "(lithium hydroxide refining, dairy whey, or brine/ZLD) and the "
+        "sliders load that scenario — then tweak freely. The interesting "
+        "design question is the trade-off: a **low** pressure ratio is cheap "
+        "to run (OpEx) but gives a tiny temperature driving force, so the heat "
+        "exchanger area — and equipment cost (CapEx) — explodes. A "
+        "**high** pressure ratio does the opposite. The Total Annualized "
+        "Cost plot at the bottom puts both in $/yr and finds the optimum."
     )
     return
 
@@ -63,8 +66,8 @@ def _(math):
 
     def compute_mvr(feed_kg_hr, wt_in_pct, wt_out_pct, pressure_ratio,
                     efficiency, elec_price, t_evap_c, bpe_c, u_kw_m2k,
-                    steam_price):
-        """MVR model v1.1. Returns a dict of results.
+                    steam_price, n_effects, hx_cost_m2, comp_cost_kw):
+        """MVR model v1.2. Returns a dict of results.
 
         t_evap_c is the pure-water saturation temperature at the evaporator
         pressure; the solution itself boils at t_evap_c + bpe_c.
@@ -93,6 +96,13 @@ def _(math):
         discharge_c = t2_k - 273.15
         superheat_c = discharge_c - t_cond_c
 
+        # 4b. Compressor suction volumetric flow (ideal gas at P1, T_boil).
+        #     This is what sizes the machine: at vacuum the vapor is thin,
+        #     so the volumetric flow is enormous even for modest mass flow.
+        r_water = 0.4615  # kJ/kg-K
+        rho_suction = p1_kpa / (r_water * t1_k)  # kg/m^3
+        suction_m3_hr = vapor_kg_hr / rho_suction if rho_suction > 0 else 0.0
+
         # 5. Duty recycled, COP, and heat exchanger area A = Q / (U * dT)
         duty_kw = vapor_kg_s * latent_heat_kj_kg(t_evap_c)
         cop = duty_kw / power_kw if power_kw > 0 else 0.0
@@ -103,15 +113,31 @@ def _(math):
         cost_hr = power_kw * elec_price
         cost_year = cost_hr * 8000
 
-        # 7. Conventional steam baseline for the same duty
-        #    (single effect, steam latent heat 2257 kJ/kg at 100 deg C)
-        steam_kg_hr = duty_kw * 3600.0 / 2257.0
+        # 7. Multi-effect steam baseline for the same duty.
+        #    Plant heating steam is low-pressure steam (~2-3 bar,
+        #    lambda ~ 2200 kJ/kg), not 100 deg C steam. Steam economy is
+        #    ~0.85 per effect, so N effects need ~1/(0.85*N) of the steam.
+        steam_lambda = 2200.0
+        steam_kg_hr = (duty_kw * 3600.0 / steam_lambda) / (0.85 * n_effects)
         steam_cost_hr = (steam_kg_hr / 1000.0) * steam_price
         steam_cost_year = steam_cost_hr * 8000
         savings_pct = (
             100.0 * (steam_cost_year - cost_year) / steam_cost_year
             if steam_cost_year > 0 else 0.0
         )
+
+        # 8. Total Annualized Cost: installed CapEx straight-lined over a
+        #    10-year life, plus the electricity OpEx.
+        if area_m2 is not None:
+            capex = area_m2 * hx_cost_m2 + power_kw * comp_cost_kw
+            capex_year = capex / 10.0
+            tac_year = capex_year + cost_year
+            savings_year = steam_cost_year - cost_year
+            payback_years = (
+                capex / savings_year if savings_year > 0 else None
+            )
+        else:
+            capex = capex_year = tac_year = payback_years = None
 
         return {
             "product_kg_hr": product_kg_hr,
@@ -128,6 +154,8 @@ def _(math):
             "duty_kw": duty_kw,
             "cop": cop,
             "area_m2": area_m2,
+            "suction_m3_hr": suction_m3_hr,
+            "rho_suction": rho_suction,
             "specific_kwh_per_t": power_kw / vapor_t_hr if vapor_t_hr > 0 else 0.0,
             "cost_hr": cost_hr,
             "cost_per_t": cost_hr / vapor_t_hr if vapor_t_hr > 0 else 0.0,
@@ -137,6 +165,10 @@ def _(math):
             "steam_cost_year": steam_cost_year,
             "savings_pct": savings_pct,
             "savings_year": steam_cost_year - cost_year,
+            "capex": capex,
+            "capex_year": capex_year,
+            "tac_year": tac_year,
+            "payback_years": payback_years,
         }
 
     return compute_mvr, latent_heat_kj_kg, psat_kpa, tsat_c
@@ -144,68 +176,220 @@ def _(math):
 
 @app.cell
 def _(mo):
-    feed = mo.ui.slider(100, 20000, step=100, value=5000,
-                        label="Feed flow rate (kg/hr)", show_value=True)
-    wt_in = mo.ui.slider(1, 40, step=0.5, value=10,
-                         label="Inlet concentration (wt%)", show_value=True)
-    wt_out = mo.ui.slider(5, 70, step=0.5, value=40,
-                          label="Target outlet concentration (wt%)",
-                          show_value=True)
-    t_evap = mo.ui.slider(60, 100, step=1, value=80,
-                          label="Evaporator saturation temp, pure water (°C)",
-                          show_value=True)
-    bpe = mo.ui.slider(0, 10, step=0.5, value=2,
-                       label="Boiling point elevation (°C)", show_value=True)
-    pressure_ratio = mo.ui.slider(1.2, 3.0, step=0.05, value=1.8,
-                                  label="Compressor pressure ratio (-)",
-                                  show_value=True)
-    efficiency = mo.ui.slider(0.60, 0.90, step=0.01, value=0.75,
-                              label="Compressor isentropic efficiency (-)",
-                              show_value=True)
-    u_value = mo.ui.slider(1.5, 3.0, step=0.1, value=2.5,
-                           label="Overall heat transfer coeff. U (kW/m²·K)",
-                           show_value=True)
-    elec_price = mo.ui.slider(0.05, 0.30, step=0.01, value=0.12,
-                              label="Electricity price ($/kWh)",
-                              show_value=True)
-    steam_price = mo.ui.slider(15, 35, step=1, value=25,
-                               label="Steam price, for comparison ($/tonne)",
-                               show_value=True)
-    return (bpe, elec_price, efficiency, feed, pressure_ratio, steam_price,
-            t_evap, u_value, wt_in, wt_out)
+    preset = mo.ui.dropdown(
+        options=[
+            "Custom (generic defaults)",
+            "Lithium Hydroxide (LiOH) Refining",
+            "Dairy / Whey Concentration",
+            "Industrial Brine / ZLD (NaCl)",
+        ],
+        value="Custom (generic defaults)",
+        label="Real-world process preset — loads the sliders below",
+    )
+    preset
+    return (preset,)
 
 
 @app.cell
-def _(bpe, elec_price, efficiency, feed, mo, pressure_ratio, steam_price,
-       t_evap, u_value, wt_in, wt_out):
+def _(mo, preset):
+    presets = {
+        "Custom (generic defaults)": dict(
+            feed=5000, wt_in=10, wt_out=40, t_evap=80, bpe=2, pr=1.8,
+            eff=0.75, u=2.5, elec=0.12, steam=25, n_eff=3,
+            hx_cost=2000, comp_cost=1600),
+        # LiOH saturates around 11-16 wt%, so concentration stops ~12%;
+        # strong BPE for a concentrated hydroxide solution.
+        "Lithium Hydroxide (LiOH) Refining": dict(
+            feed=6000, wt_in=5, wt_out=12, t_evap=80, bpe=5, pr=2.0,
+            eff=0.75, u=2.5, elec=0.12, steam=25, n_eff=3,
+            hx_cost=2200, comp_cost=1600),
+        # Whey is heat-sensitive: evaporate cool under vacuum, low BPE,
+        # clean surfaces give a high U.
+        "Dairy / Whey Concentration": dict(
+            feed=10000, wt_in=6, wt_out=45, t_evap=62, bpe=1, pr=1.6,
+            eff=0.75, u=2.8, elec=0.12, steam=25, n_eff=4,
+            hx_cost=2000, comp_cost=1600),
+        # NaCl brine near its ~26-28 wt% solubility limit: high BPE and
+        # fouling, so a lower U and pricier (corrosion-resistant) HX.
+        "Industrial Brine / ZLD (NaCl)": dict(
+            feed=5000, wt_in=10, wt_out=26, t_evap=90, bpe=7, pr=2.2,
+            eff=0.72, u=1.8, elec=0.12, steam=25, n_eff=3,
+            hx_cost=2500, comp_cost=1800),
+    }
+    v = presets[preset.value]
+    feed = mo.ui.slider(100, 20000, step=100, value=v["feed"],
+                        label="Feed flow rate (kg/hr)", show_value=True)
+    wt_in = mo.ui.slider(1, 40, step=0.5, value=v["wt_in"],
+                         label="Inlet concentration (wt%)", show_value=True)
+    wt_out = mo.ui.slider(5, 70, step=0.5, value=v["wt_out"],
+                          label="Target outlet concentration (wt%)",
+                          show_value=True)
+    t_evap = mo.ui.slider(60, 100, step=1, value=v["t_evap"],
+                          label="Evaporator saturation temp, pure water (°C)",
+                          show_value=True)
+    bpe = mo.ui.slider(0, 10, step=0.5, value=v["bpe"],
+                       label="Boiling point elevation (°C)", show_value=True)
+    pressure_ratio = mo.ui.slider(1.2, 3.0, step=0.05, value=v["pr"],
+                                  label="Compressor pressure ratio (-)",
+                                  show_value=True)
+    efficiency = mo.ui.slider(0.60, 0.90, step=0.01, value=v["eff"],
+                              label="Compressor isentropic efficiency (-)",
+                              show_value=True)
+    u_value = mo.ui.slider(1.5, 3.0, step=0.1, value=v["u"],
+                           label="Overall heat transfer coeff. U (kW/m²·K)",
+                           show_value=True)
+    elec_price = mo.ui.slider(0.05, 0.30, step=0.01, value=v["elec"],
+                              label="Electricity price ($/kWh)",
+                              show_value=True)
+    steam_price = mo.ui.slider(15, 35, step=1, value=v["steam"],
+                               label="Steam price, for comparison ($/tonne)",
+                               show_value=True)
+    n_effects = mo.ui.slider(1, 5, step=1, value=v["n_eff"],
+                             label="Effects in steam baseline (-)",
+                             show_value=True)
+    hx_cost = mo.ui.slider(1000, 3000, step=100, value=v["hx_cost"],
+                           label="HX installed cost ($/m²)",
+                           show_value=True)
+    comp_cost = mo.ui.slider(1000, 2500, step=100, value=v["comp_cost"],
+                             label="Compressor installed cost ($/kW)",
+                             show_value=True)
+    return (bpe, comp_cost, elec_price, efficiency, feed, hx_cost, n_effects,
+            pressure_ratio, steam_price, t_evap, u_value, wt_in, wt_out)
+
+
+@app.cell
+def _(bpe, comp_cost, elec_price, efficiency, feed, hx_cost, mo, n_effects,
+       pressure_ratio, steam_price, t_evap, u_value, wt_in, wt_out):
     mo.vstack([
         mo.md("## Inputs"),
         mo.hstack([
             mo.vstack([feed, wt_in, wt_out, t_evap, bpe]),
             mo.vstack([pressure_ratio, efficiency, u_value, elec_price,
                        steam_price]),
+            mo.vstack([n_effects, hx_cost, comp_cost]),
         ], justify="start", gap=2),
     ])
     return
 
 
 @app.cell
-def _(bpe, compute_mvr, elec_price, efficiency, feed, pressure_ratio,
-       steam_price, t_evap, u_value, wt_in, wt_out):
+def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
+       n_effects, pressure_ratio, steam_price, t_evap, u_value, wt_in, wt_out):
     valid = wt_out.value > wt_in.value
     results = None
     if valid:
         results = compute_mvr(
             feed.value, wt_in.value, wt_out.value, pressure_ratio.value,
             efficiency.value, elec_price.value, t_evap.value, bpe.value,
-            u_value.value, steam_price.value,
+            u_value.value, steam_price.value, n_effects.value,
+            hx_cost.value, comp_cost.value,
         )
     feasible = results is not None and results["approach_c"] > 0
     return feasible, results, valid
 
 
 @app.cell
-def _(bpe, feasible, mo, results, valid):
+def _(feasible, feed, mo, results, valid, wt_in, wt_out):
+    # ---- Live process flow diagram (inline SVG, WASM-safe) ----
+    if results is None:
+        f_txt = p_txt = "—"
+        evap_txt = comp_txt = hx_txt = cond_txt = "—"
+        dis_txt = "discharge —"
+    else:
+        dis_txt = (f"discharge {results['discharge_c']:.0f} °C, "
+                   f"{results['p2_kpa']:.0f} kPa")
+        f_txt = (f"Feed F = {feed.value:,.0f} kg/hr<br/>"
+                 f"x_in = {wt_in.value:.1f} wt%")
+        p_txt = (f"Product P = {results['product_kg_hr']:,.0f} kg/hr<br/>"
+                 f"x_out = {wt_out.value:.1f} wt%")
+        evap_txt = (f"T_boil = {results['boiling_c']:.1f} °C<br/>"
+                    f"P1 = {results['p1_kpa']:.1f} kPa")
+        comp_txt = (f"PR = {results['p2_kpa'] / results['p1_kpa']:.2f}<br/>"
+                    f"W = {results['power_kw']:,.0f} kW<br/>"
+                    f"suction = {results['suction_m3_hr']:,.0f} m³/hr")
+        hx_txt = (f"T_cond = {results['t_cond_c']:.1f} °C<br/>"
+                  + (f"A = {results['area_m2']:,.0f} m²"
+                     if results['area_m2'] is not None else "A = infeasible"))
+        cond_txt = f"Condensate out<br/>{results['vapor_kg_hr']:,.0f} kg/hr"
+    svg = f"""
+    <svg viewBox="0 0 800 330" width="100%" font-family="sans-serif"
+         font-size="13">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3"
+                orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#555"/></marker>
+      </defs>
+      <!-- feed -->
+      <foreignObject x="0" y="130" width="130" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml">{f_txt}</div>
+      </foreignObject>
+      <line x1="105" y1="155" x2="168" y2="155" stroke="#555" stroke-width="2"
+            marker-end="url(#arr)"/>
+      <!-- evaporator -->
+      <rect x="170" y="105" width="170" height="105" rx="8" fill="#e8f1fb"
+            stroke="#3366aa" stroke-width="2"/>
+      <text x="255" y="128" text-anchor="middle" font-weight="bold">
+        EVAPORATOR</text>
+      <foreignObject x="180" y="135" width="150" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="text-align:center">{evap_txt}</div>
+      </foreignObject>
+      <!-- product out -->
+      <line x1="255" y1="210" x2="255" y2="262" stroke="#555" stroke-width="2"
+            marker-end="url(#arr)"/>
+      <foreignObject x="180" y="268" width="180" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="text-align:center">{p_txt}</div>
+      </foreignObject>
+      <!-- vapor to compressor -->
+      <line x1="340" y1="130" x2="408" y2="130" stroke="#555" stroke-width="2"
+            marker-end="url(#arr)"/>
+      <text x="374" y="118" text-anchor="middle">vapor</text>
+      <!-- compressor -->
+      <rect x="410" y="95" width="160" height="100" rx="8" fill="#fdeeda"
+            stroke="#cc7a1a" stroke-width="2"/>
+      <text x="490" y="118" text-anchor="middle" font-weight="bold">
+        COMPRESSOR</text>
+      <foreignObject x="418" y="124" width="144" height="66">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="text-align:center">{comp_txt}</div>
+      </foreignObject>
+      <!-- discharge to HX -->
+      <line x1="570" y1="130" x2="618" y2="130" stroke="#555" stroke-width="2"
+            marker-end="url(#arr)"/>
+      <foreignObject x="548" y="86" width="130" height="36">
+        <div xmlns="http://www.w3.org/1999/xhtml">{dis_txt}</div>
+      </foreignObject>
+      <!-- condensing HX -->
+      <rect x="620" y="105" width="170" height="105" rx="8" fill="#e9f7ec"
+            stroke="#2e7d43" stroke-width="2"/>
+      <text x="705" y="128" text-anchor="middle" font-weight="bold">
+        CONDENSING HX</text>
+      <foreignObject x="630" y="135" width="150" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="text-align:center">{hx_txt}</div>
+      </foreignObject>
+      <!-- condensate out -->
+      <line x1="705" y1="210" x2="705" y2="262" stroke="#555" stroke-width="2"
+            marker-end="url(#arr)"/>
+      <foreignObject x="625" y="268" width="175" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="text-align:center">{cond_txt}</div>
+      </foreignObject>
+      <!-- recycled heat back to evaporator -->
+      <path d="M 705 235 L 705 300 L 300 300 L 300 214" fill="none"
+            stroke="#2e7d43" stroke-width="2" stroke-dasharray="6 4"
+            marker-end="url(#arr)"/>
+      <text x="500" y="322" text-anchor="middle" fill="#2e7d43">
+        Q recycled — condensed vapor heats the evaporator</text>
+    </svg>
+    """
+    diagram = mo.Html(svg) if results is not None else mo.md("")
+    diagram
+    return
+
+
+@app.cell
+def _(bpe, feasible, mo, n_effects, results, valid):
     if not valid:
         display = mo.md(
             "⚠️ **Target outlet wt% must be higher than inlet wt%** — "
@@ -248,6 +432,16 @@ def _(bpe, feasible, mo, results, valid):
                 mo.stat(value=f"${results['cost_hr']:,.2f}",
                         label="Electricity cost ($/hr)"),
             ]),
+            mo.hstack([
+                mo.stat(value=f"{results['suction_m3_hr']:,.0f}",
+                        label="Compressor suction flow (m³/hr)"),
+                mo.stat(value=f"${results['tac_year']:,.0f}",
+                        label="Total annualized cost ($/yr)"),
+                mo.stat(value=(f"{results['payback_years']:.1f}"
+                               if results['payback_years'] is not None
+                               else "—"),
+                        label="Simple payback vs steam (yr)"),
+            ]),
             mo.md(
                 f"Solution boiling temp: **{results['boiling_c']:.1f} °C** · "
                 f"Compressed vapor condenses at **{results['t_cond_c']:.1f} °C** "
@@ -262,16 +456,32 @@ def _(bpe, feasible, mo, results, valid):
                 f"the condensing temperature. Real plants spray a little "
                 f"condensate into the discharge (desuperheating) before the "
                 f"heat exchanger, because superheated vapor transfers heat "
-                f"poorly."
+                f"poorly. The compressor also has to swallow "
+                f"**{results['suction_m3_hr']:,.0f} m³/hr** of vapor at "
+                f"suction — at {results['p1_kpa']:.0f} kPa the vapor density "
+                f"is only {results['rho_suction']:.2f} kg/m³ (vs ~0.6 kg/m³ "
+                f"at atmospheric pressure), which is why vacuum MVR "
+                f"compressors are physically huge."
             ),
             mo.md(
-                f"**Why MVR?** A conventional steam evaporator doing this same "
-                f"duty would burn **{results['steam_t_hr']:.2f} tonnes/hr of "
-                f"steam** = \\${results['steam_cost_hr']:,.0f}/hr "
+                f"**Why MVR?** A conventional **{n_effects.value}-effect** "
+                f"steam evaporator doing this same duty would burn "
+                f"**{results['steam_t_hr']:.2f} tonnes/hr of steam** "
+                f"(economy ≈ 0.85 per effect, low-pressure steam) = "
+                f"\\${results['steam_cost_hr']:,.0f}/hr "
                 f"(**\\${results['steam_cost_year']:,.0f}/yr**). MVR's "
                 f"electricity is \\${results['cost_year']:,.0f}/yr — a saving "
                 f"of **{results['savings_pct']:.0f}%** "
-                f"(\\${results['savings_year']:,.0f}/yr)."
+                f"(\\${results['savings_year']:,.0f}/yr). Against that "
+                f"saving, the MVR equipment (heat exchanger + compressor, "
+                f"**\\${results['capex']:,.0f}** installed) pays back in "
+                f"**{results['payback_years']:.1f} years**."
+                if results['payback_years'] is not None else
+                f"**Why MVR?** A conventional **{n_effects.value}-effect** "
+                f"steam evaporator doing this same duty would burn "
+                f"**{results['steam_t_hr']:.2f} tonnes/hr of steam** = "
+                f"\\${results['steam_cost_year']:,.0f}/yr, vs MVR "
+                f"electricity of \\${results['cost_year']:,.0f}/yr."
             ),
         ])
     display
@@ -302,14 +512,17 @@ def _(feasible, mo, results):
 
 
 @app.cell
-def _(bpe, compute_mvr, elec_price, efficiency, feed, plt, pressure_ratio,
-       steam_price, t_evap, u_value, valid, wt_in, wt_out):
+def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
+       n_effects, plt, pressure_ratio, steam_price, t_evap, u_value, valid,
+       wt_in, wt_out):
     if valid:
         ratios = [1.2 + 0.05 * i for i in range(37)]
         sweep = [compute_mvr(feed.value, wt_in.value, wt_out.value, r,
                              efficiency.value, elec_price.value,
                              t_evap.value, bpe.value, u_value.value,
-                             steam_price.value) for r in ratios]
+                             steam_price.value, n_effects.value,
+                             hx_cost.value, comp_cost.value)
+                 for r in ratios]
         # pressure ratio below which the driving force drops under 5 deg C
         weak = [r for r, s in zip(ratios, sweep) if s["approach_c"] < 5]
         shade_to = max(weak) if weak else None
@@ -324,7 +537,8 @@ def _(bpe, compute_mvr, elec_price, efficiency, feed, plt, pressure_ratio,
         cur = compute_mvr(feed.value, wt_in.value, wt_out.value,
                           pressure_ratio.value, efficiency.value,
                           elec_price.value, t_evap.value, bpe.value,
-                          u_value.value, steam_price.value)
+                          u_value.value, steam_price.value, n_effects.value,
+                          hx_cost.value, comp_cost.value)
 
         axes[0].plot(ratios, [s["power_kw"] for s in sweep])
         axes[0].plot([pressure_ratio.value], [cur["power_kw"]],
@@ -346,9 +560,39 @@ def _(bpe, compute_mvr, elec_price, efficiency, feed, plt, pressure_ratio,
         axes[1].set_title("CapEx: area vs. pressure ratio")
         fig.tight_layout()
         plot_out = fig
+
+        # --- Total Annualized Cost vs pressure ratio (U-shaped optimum) ---
+        tacs = [s["tac_year"] if s["tac_year"] is not None else float("nan")
+                for s in sweep]
+        finite = [(r, t) for r, t in zip(ratios, tacs) if t == t]
+        opt_r, opt_tac = min(finite, key=lambda rt: rt[1]) if finite else (None, None)
+
+        fig2, ax2 = plt.subplots(figsize=(9, 3.2))
+        if shade_to is not None:
+            ax2.axvspan(1.2, shade_to, color="red", alpha=0.10)
+        ax2.plot(ratios, tacs)
+        ax2.axvline(pressure_ratio.value, color="red", linestyle="--",
+                    linewidth=1)
+        if cur["tac_year"] is not None:
+            ax2.plot([pressure_ratio.value], [cur["tac_year"]],
+                     marker="o", color="red", markersize=6, linestyle="None")
+        if opt_r is not None:
+            ax2.plot([opt_r], [opt_tac], marker="*", color="green",
+                     markersize=16, linestyle="None")
+            ax2.annotate(f"optimum PR ≈ {opt_r:.2f}",
+                         xy=(opt_r, opt_tac),
+                         xytext=(opt_r + 0.15, opt_tac),
+                         fontsize=9, color="green")
+        ax2.set_xlabel("Pressure ratio (-)")
+        ax2.set_ylabel("Total annualized cost ($/yr)")
+        ax2.set_title("OpEx + annualized CapEx = TAC vs. pressure ratio")
+        fig2.tight_layout()
+        tac_out = fig2
     else:
         plot_out = None
+        tac_out = None
     plot_out
+    tac_out
     return
 
 
@@ -372,30 +616,46 @@ def _(mo):
         "4. **Compressor work** — the vapor is treated as an ideal gas "
         "(k = 1.33); the isentropic temperature rise is divided by the "
         "isentropic efficiency to get real work and the real (superheated) "
-        "discharge temperature.\n"
+        "discharge temperature. The suction volumetric flow comes from the "
+        "ideal-gas density at suction pressure and the solution boiling "
+        "temperature — it is what physically sizes the compressor.\n"
         "5. **Heat exchanger area** — A = Q / (U · ΔT_driving force). This is "
         "the CapEx side of the trade-off: halve the driving force and you "
         "roughly double the area you have to buy.\n"
-        "6. **COP and cost** — heat duty recycled ÷ compressor power. "
-        "Electricity cost is compared against a conventional steam evaporator "
-        "doing the same duty, which is the whole reason MVR exists.\n\n"
-        "## Assumptions (v1)\n\n"
+        "6. **COP, cost, and TAC** — heat duty recycled ÷ compressor power. "
+        "Electricity cost is compared against a multi-effect steam "
+        "evaporator doing the same duty (steam economy ≈ 0.85 per effect). "
+        "Total Annualized Cost adds the installed equipment cost — heat "
+        "exchanger area × $/m² plus compressor kW × $/kW, straight-lined "
+        "over 10 years — to the yearly electricity bill, which is what "
+        "makes the optimum pressure ratio appear.\n\n"
+        "## Assumptions (v1.2)\n\n"
         "- Single effect, steady state, feed enters at its boiling point "
         "(no sensible-heat / preheating load)\n"
         "- Solute is non-volatile; only water evaporates; no crystallization\n"
-        "- Boiling point elevation is a manual slider. In reality it rises "
-        "*nonlinearly* with outlet concentration, and real systems hit a "
-        "solubility limit first — e.g. LiOH saturates around 11–16 wt% at "
-        "80 °C and NaCl around 26–28 wt%, so a 70 wt% target is only "
-        "meaningful for very soluble systems\n"
+        "- Presets are realistic order-of-magnitude industrial scenarios, "
+        "not design data for a specific plant\n"
+        "- Boiling point elevation is a manual slider (presets set typical "
+        "values). In reality it rises *nonlinearly* with outlet "
+        "concentration, and real systems hit a solubility limit first — "
+        "e.g. LiOH saturates around 11–16 wt% at 80 °C and NaCl around "
+        "26–28 wt%, so a 70 wt% target is only meaningful for very "
+        "soluble systems\n"
         "- Vapor behaves as an ideal gas with constant cp = 2.0 kJ/kg·K, "
         "k = 1.33; no heat losses or fouling; motor efficiency is folded "
         "into the isentropic efficiency\n"
         "- Desuperheating of the compressor discharge is *not* modeled — the "
         "discharge superheat is displayed, and real plants spray condensate "
         "to remove most of it before the heat exchanger\n"
-        "- Steam baseline: single effect, steam latent heat 2257 kJ/kg at "
-        "100 °C, priced per tonne with the slider\n"
+        "- Steam baseline: multi-effect with economy 0.85 per effect, "
+        "heated by low-pressure plant steam (~2–3 bar, λ ≈ 2200 kJ/kg) — "
+        "not 100 °C steam, which could not boil a solution hotter than "
+        "100 °C anyway\n"
+        "- Equipment costs are order-of-magnitude installed costs "
+        "(stainless/titanium falling-film exchangers ≈ $1,500–2,500/m²; "
+        "MVR compressors ≈ $1,200–2,000/kW), annualized straight-line "
+        "over 10 years with no interest or maintenance — fine for finding "
+        "the optimum, not for a budget quote\n"
         "- Latent heat and saturation properties come from simple "
         "correlations (Antoine; λ ≈ 2501 − 2.43·T kJ/kg), not full steam "
         "tables. The Antoine constants switch at 100 °C with a ~0.5% jump, "
