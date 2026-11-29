@@ -33,7 +33,7 @@ Every push to `main` runs `.github/workflows/deploy.yml`, which exports
 the notebook with `marimo export html-wasm` and deploys it to GitHub Pages.
 Enable it once: repo **Settings → Pages → Source: GitHub Actions**.
 
-## Model (v1.1)
+## Model (v1.2)
 
 Solute balance for product/vapor split; Antoine equation for water
 saturation pressure/temperature; ideal-gas compressor work
@@ -41,9 +41,16 @@ saturation pressure/temperature; ideal-gas compressor work
 the real discharge temperature and superheat reported; latent heat
 λ ≈ 2501 − 2.43·T kJ/kg. Heat exchanger area A = Q/(U·ΔT) shows the
 CapEx side of the pressure-ratio trade-off against compressor power
-(OpEx). A steam price slider prices a conventional single-effect steam
-evaporator on the same duty as the "why MVR?" baseline. States with a
-non-positive temperature driving force (lift ≤ boiling point
-elevation) are hard-blocked as infeasible. Feed is assumed to enter at
-its boiling point; no heat losses or fouling. See the notebook's
-"Assumptions" section for the full list.
+(OpEx). New in v1.2: real-world process presets (LiOH refining, dairy
+whey, brine/ZLD) that load the sliders; a live SVG process flow
+diagram with stream values on the arrows; Total Annualized Cost
+(installed HX $/m² + compressor $/kW, straight-lined over 10 yr, plus
+electricity) plotted against pressure ratio with the optimum marked,
+and a simple payback vs. steam; a multi-effect steam baseline
+(1–5 effects, economy ≈ 0.85/effect, low-pressure steam λ ≈ 2200
+kJ/kg) as the "why MVR?" comparison; and compressor suction
+volumetric flow from the ideal-gas density at suction conditions.
+States with a non-positive temperature driving force (lift ≤ boiling
+point elevation) are hard-blocked as infeasible. Feed is assumed to
+enter at its boiling point; no heat losses or fouling. See the
+notebook's "Assumptions" section for the full list.
