@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium")
+app = marimo.App(width="medium", css_file="notebooks/mvr-dark.css")
 
 
 @app.cell
@@ -15,7 +15,24 @@ def _():
 
 @app.cell
 def _(mo):
-    mo.md(
+    header = mo.Html(
+        '<div style="display:flex;align-items:center;gap:14px;'
+        'background:#0b0b10;border:1px solid #26262f;border-radius:14px;'
+        'padding:16px 22px;margin-bottom:6px">'
+        '<svg width="34" height="34" viewBox="0 0 24 24">'
+        '<path d="M12 1 L23 12 L12 23 L1 12 Z" fill="none" stroke="#ff2e88" '
+        'stroke-width="2"/><path d="M12 6 L18 12 L12 18 L6 12 Z" '
+        'fill="#ff2e88" opacity="0.85"/></svg>'
+        '<div>'
+        '<div style="font-size:24px;font-weight:700;color:#f5f5f7;'
+        'letter-spacing:0.2px">MVR Evaporator Calculator</div>'
+        '<div style="font-size:13px;color:#9a9aad">Mechanical Vapor '
+        'Recompression · Separation Processes</div>'
+        '</div></div>'
+    )
+    mo.vstack([
+        header,
+        mo.md(
         "# Mechanical Vapor Recompression (MVR) Evaporator\n\n"
         "**What this is:** an interactive calculator for a single-effect MVR "
         "evaporator. Water evaporated from the feed is compressed, and the hot "
@@ -26,11 +43,12 @@ def _(mo):
         "(lithium hydroxide refining, dairy whey, or brine/ZLD) and the "
         "sliders load that scenario — then tweak freely. The interesting "
         "design question is the trade-off: a **low** pressure ratio is cheap "
-        "to run (OpEx) but gives a tiny temperature driving force, so the heat "
-        "exchanger area — and equipment cost (CapEx) — explodes. A "
+        "to run (OpEx) but gives a tiny temperature driving force, so the "
+        "heat exchanger area — and equipment cost (CapEx) — explodes. A "
         "**high** pressure ratio does the opposite. The Total Annualized "
         "Cost plot at the bottom puts both in $/yr and finds the optimum."
-    )
+        ),
+    ])
     return
 
 
@@ -316,70 +334,92 @@ def _(feasible, feed, mo, results, valid, wt_in, wt_out):
          font-size="13">
       <defs>
         <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3"
-                orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#555"/></marker>
+                orient="auto"><path d="M0,0 L8,3 L0,6 z"
+                fill="#ff2e88"/></marker>
+        <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="3.2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
       </defs>
+      <rect x="0" y="0" width="800" height="330" rx="14" fill="#0b0b10"
+            stroke="#26262f"/>
       <!-- feed -->
-      <foreignObject x="0" y="130" width="130" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml">{f_txt}</div>
+      <foreignObject x="6" y="130" width="130" height="50">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="color:#e8e8ee">{f_txt}</div>
       </foreignObject>
-      <line x1="105" y1="155" x2="168" y2="155" stroke="#555" stroke-width="2"
-            marker-end="url(#arr)"/>
+      <g filter="url(#glow)">
+      <line x1="105" y1="155" x2="168" y2="155" stroke="#ff2e88"
+            stroke-width="2.5" marker-end="url(#arr)"/>
+      </g>
       <!-- evaporator -->
-      <rect x="170" y="105" width="170" height="105" rx="8" fill="#e8f1fb"
-            stroke="#3366aa" stroke-width="2"/>
-      <text x="255" y="128" text-anchor="middle" font-weight="bold">
-        EVAPORATOR</text>
+      <rect x="170" y="105" width="170" height="105" rx="10" fill="#160d13"
+            stroke="#ff2e88" stroke-width="2"/>
+      <rect x="170" y="168" width="170" height="42" rx="10" fill="#ff2e88"
+            opacity="0.30"/>
+      <text x="255" y="128" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7">EVAPORATOR</text>
       <foreignObject x="180" y="135" width="150" height="50">
         <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center">{evap_txt}</div>
+             style="text-align:center;color:#e8e8ee">{evap_txt}</div>
       </foreignObject>
       <!-- product out -->
-      <line x1="255" y1="210" x2="255" y2="262" stroke="#555" stroke-width="2"
-            marker-end="url(#arr)"/>
+      <g filter="url(#glow)">
+      <line x1="255" y1="210" x2="255" y2="262" stroke="#ff8ac2"
+            stroke-width="2.5" marker-end="url(#arr)"/>
+      </g>
       <foreignObject x="180" y="268" width="180" height="50">
         <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center">{p_txt}</div>
+             style="text-align:center;color:#e8e8ee">{p_txt}</div>
       </foreignObject>
       <!-- vapor to compressor -->
-      <line x1="340" y1="130" x2="408" y2="130" stroke="#555" stroke-width="2"
-            marker-end="url(#arr)"/>
-      <text x="374" y="118" text-anchor="middle">vapor</text>
+      <g filter="url(#glow)">
+      <line x1="340" y1="130" x2="408" y2="130" stroke="#ff2e88"
+            stroke-width="2.5" marker-end="url(#arr)"/>
+      </g>
+      <text x="374" y="118" text-anchor="middle" fill="#9a9aad">vapor</text>
       <!-- compressor -->
-      <rect x="410" y="95" width="160" height="100" rx="8" fill="#fdeeda"
-            stroke="#cc7a1a" stroke-width="2"/>
-      <text x="490" y="118" text-anchor="middle" font-weight="bold">
-        COMPRESSOR</text>
+      <rect x="410" y="95" width="160" height="100" rx="10" fill="#160d13"
+            stroke="#ff8ac2" stroke-width="2"/>
+      <text x="490" y="118" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7">COMPRESSOR</text>
       <foreignObject x="418" y="124" width="144" height="66">
         <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center">{comp_txt}</div>
+             style="text-align:center;color:#e8e8ee">{comp_txt}</div>
       </foreignObject>
       <!-- discharge to HX -->
-      <line x1="570" y1="130" x2="618" y2="130" stroke="#555" stroke-width="2"
-            marker-end="url(#arr)"/>
+      <g filter="url(#glow)">
+      <line x1="570" y1="130" x2="618" y2="130" stroke="#ff2e88"
+            stroke-width="2.5" marker-end="url(#arr)"/>
+      </g>
       <foreignObject x="548" y="86" width="130" height="36">
-        <div xmlns="http://www.w3.org/1999/xhtml">{dis_txt}</div>
+        <div xmlns="http://www.w3.org/1999/xhtml"
+             style="color:#e8e8ee">{dis_txt}</div>
       </foreignObject>
       <!-- condensing HX -->
-      <rect x="620" y="105" width="170" height="105" rx="8" fill="#e9f7ec"
-            stroke="#2e7d43" stroke-width="2"/>
-      <text x="705" y="128" text-anchor="middle" font-weight="bold">
-        CONDENSING HX</text>
+      <rect x="620" y="105" width="170" height="105" rx="10" fill="#160d13"
+            stroke="#ff2e88" stroke-width="2"/>
+      <text x="705" y="128" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7">CONDENSING HX</text>
       <foreignObject x="630" y="135" width="150" height="50">
         <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center">{hx_txt}</div>
+             style="text-align:center;color:#e8e8ee">{hx_txt}</div>
       </foreignObject>
       <!-- condensate out -->
-      <line x1="705" y1="210" x2="705" y2="262" stroke="#555" stroke-width="2"
-            marker-end="url(#arr)"/>
+      <g filter="url(#glow)">
+      <line x1="705" y1="210" x2="705" y2="262" stroke="#ff8ac2"
+            stroke-width="2.5" marker-end="url(#arr)"/>
+      </g>
       <foreignObject x="625" y="268" width="175" height="50">
         <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center">{cond_txt}</div>
+             style="text-align:center;color:#e8e8ee">{cond_txt}</div>
       </foreignObject>
       <!-- recycled heat back to evaporator -->
       <path d="M 705 235 L 705 300 L 300 300 L 300 214" fill="none"
-            stroke="#2e7d43" stroke-width="2" stroke-dasharray="6 4"
+            stroke="#ff2e88" stroke-width="2" stroke-dasharray="6 4"
             marker-end="url(#arr)"/>
-      <text x="500" y="322" text-anchor="middle" fill="#2e7d43">
+      <text x="500" y="322" text-anchor="middle" fill="#ff8ac2">
         Q recycled — condensed vapor heats the evaporator</text>
     </svg>
     """
@@ -409,38 +449,58 @@ def _(bpe, feasible, mo, n_effects, results, valid):
             f"pressure ratio or lower the boiling point elevation."
         )
     else:
+        def _card(label, value):
+            return (
+                '<div style="background:#101018;border:1px solid #26262f;'
+                'border-radius:12px;padding:12px 14px">'
+                '<div style="font-size:11px;letter-spacing:1.2px;'
+                f'color:#9a9aad;text-transform:uppercase">{label}</div>'
+                '<div style="font-size:26px;font-weight:700;color:#ff2e88;'
+                f'margin-top:2px">{value}</div></div>'
+            )
+
+        def _unit(u):
+            return f' <span style="font-size:14px;color:#e8e8ee">{u}</span>'
+
+        def _row(cards):
+            return mo.Html(
+                '<div style="display:grid;gap:10px;'
+                'grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'
+                + "".join(cards) + "</div>"
+            )
+
         display = mo.vstack([
             mo.md("## Results"),
-            mo.hstack([
-                mo.stat(value=f"{results['vapor_kg_hr']:,.0f}",
-                        label="Water evaporated (kg/hr)"),
-                mo.stat(value=f"{results['product_kg_hr']:,.0f}",
-                        label="Product out (kg/hr)"),
-                mo.stat(value=f"{results['power_kw']:,.0f}",
-                        label="Compressor power (kW)"),
-                mo.stat(value=f"{results['cop']:.1f}", label="COP (-)"),
+            _row([
+                _card("Water evaporated",
+                      f"{results['vapor_kg_hr']:,.0f}" + _unit("kg/hr")),
+                _card("Product out",
+                      f"{results['product_kg_hr']:,.0f}" + _unit("kg/hr")),
+                _card("Compressor power",
+                      f"{results['power_kw']:,.0f}" + _unit("kW")),
+                _card("COP", f"{results['cop']:.1f}"),
             ]),
-            mo.hstack([
-                mo.stat(value=f"{results['lift_c']:.1f} °C",
-                        label="Temperature lift"),
-                mo.stat(value=f"{results['approach_c']:.1f} °C",
-                        label="Driving force (lift − BPE)"),
-                mo.stat(value=f"{results['area_m2']:,.0f} m²",
-                        label="Heat exchanger area"),
-                mo.stat(value=f"{results['specific_kwh_per_t']:.1f}",
-                        label="kWh / tonne removed"),
-                mo.stat(value=f"${results['cost_hr']:,.2f}",
-                        label="Electricity cost ($/hr)"),
+            _row([
+                _card("Temperature lift",
+                      f"{results['lift_c']:.1f}" + _unit("°C")),
+                _card("Driving force (lift − BPE)",
+                      f"{results['approach_c']:.1f}" + _unit("°C")),
+                _card("Heat exchanger area",
+                      f"{results['area_m2']:,.0f}" + _unit("m²")),
+                _card("Specific energy",
+                      f"{results['specific_kwh_per_t']:.1f}"
+                      + _unit("kWh/tonne")),
+                _card("Electricity cost",
+                      f"${results['cost_hr']:,.2f}" + _unit("/hr")),
             ]),
-            mo.hstack([
-                mo.stat(value=f"{results['suction_m3_hr']:,.0f}",
-                        label="Compressor suction flow (m³/hr)"),
-                mo.stat(value=f"${results['tac_year']:,.0f}",
-                        label="Total annualized cost ($/yr)"),
-                mo.stat(value=(f"{results['payback_years']:.1f}"
-                               if results['payback_years'] is not None
-                               else "—"),
-                        label="Simple payback vs steam (yr)"),
+            _row([
+                _card("Compressor suction flow",
+                      f"{results['suction_m3_hr']:,.0f}" + _unit("m³/hr")),
+                _card("Total annualized cost",
+                      f"${results['tac_year']:,.0f}" + _unit("/yr")),
+                _card("Simple payback vs steam",
+                      (f"{results['payback_years']:.1f}" + _unit("yr")
+                       if results['payback_years'] is not None else "—")),
             ]),
             mo.md(
                 f"Solution boiling temp: **{results['boiling_c']:.1f} °C** · "
@@ -516,6 +576,19 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
        n_effects, plt, pressure_ratio, steam_price, t_evap, u_value, valid,
        wt_in, wt_out):
     if valid:
+        plt.rcParams.update({
+            "figure.facecolor": "#0b0b10",
+            "axes.facecolor": "#0b0b10",
+            "axes.edgecolor": "#3a3a46",
+            "axes.labelcolor": "#e8e8ee",
+            "text.color": "#e8e8ee",
+            "xtick.color": "#9a9aad",
+            "ytick.color": "#9a9aad",
+            "grid.color": "#26262f",
+            "axes.grid": True,
+            "grid.linewidth": 0.6,
+            "savefig.facecolor": "#0b0b10",
+        })
         ratios = [1.2 + 0.05 * i for i in range(37)]
         sweep = [compute_mvr(feed.value, wt_in.value, wt_out.value, r,
                              efficiency.value, elec_price.value,
@@ -530,9 +603,9 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
         fig, axes = plt.subplots(1, 2, figsize=(9, 3.2))
         for ax in axes:
             if shade_to is not None:
-                ax.axvspan(1.2, shade_to, color="red", alpha=0.10)
-            ax.axvline(pressure_ratio.value, color="red", linestyle="--",
-                       linewidth=1)
+                ax.axvspan(1.2, shade_to, color="#ff2e88", alpha=0.07)
+            ax.axvline(pressure_ratio.value, color="#f5f5f7", linestyle="--",
+                       linewidth=1, alpha=0.65)
 
         cur = compute_mvr(feed.value, wt_in.value, wt_out.value,
                           pressure_ratio.value, efficiency.value,
@@ -540,20 +613,22 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
                           u_value.value, steam_price.value, n_effects.value,
                           hx_cost.value, comp_cost.value)
 
-        axes[0].plot(ratios, [s["power_kw"] for s in sweep])
+        axes[0].plot(ratios, [s["power_kw"] for s in sweep],
+                     color="#ff2e88", linewidth=2)
         axes[0].plot([pressure_ratio.value], [cur["power_kw"]],
-                     marker="o", color="red", markersize=6, linestyle="None")
+                     marker="o", color="#ff2e88", markersize=7,
+                     markeredgecolor="white", linestyle="None")
         axes[0].set_xlabel("Pressure ratio (-)")
         axes[0].set_ylabel("Compressor power (kW)")
         axes[0].set_title("OpEx: power vs. pressure ratio")
 
         areas = [s["area_m2"] if s["area_m2"] is not None else float("nan")
                  for s in sweep]
-        axes[1].plot(ratios, areas)
+        axes[1].plot(ratios, areas, color="#ff8ac2", linewidth=2)
         if cur["area_m2"] is not None:
             axes[1].plot([pressure_ratio.value], [cur["area_m2"]],
-                         marker="o", color="red", markersize=6,
-                         linestyle="None")
+                         marker="o", color="#ff8ac2", markersize=7,
+                         markeredgecolor="white", linestyle="None")
         axes[1].set_yscale("log")
         axes[1].set_xlabel("Pressure ratio (-)")
         axes[1].set_ylabel("Heat exchanger area (m², log scale)")
@@ -569,20 +644,22 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
 
         fig2, ax2 = plt.subplots(figsize=(9, 3.2))
         if shade_to is not None:
-            ax2.axvspan(1.2, shade_to, color="red", alpha=0.10)
-        ax2.plot(ratios, tacs)
-        ax2.axvline(pressure_ratio.value, color="red", linestyle="--",
-                    linewidth=1)
+            ax2.axvspan(1.2, shade_to, color="#ff2e88", alpha=0.07)
+        ax2.plot(ratios, tacs, color="#ff2e88", linewidth=2)
+        ax2.axvline(pressure_ratio.value, color="#f5f5f7", linestyle="--",
+                    linewidth=1, alpha=0.65)
         if cur["tac_year"] is not None:
             ax2.plot([pressure_ratio.value], [cur["tac_year"]],
-                     marker="o", color="red", markersize=6, linestyle="None")
+                     marker="o", color="#ff2e88", markersize=7,
+                     markeredgecolor="white", linestyle="None")
         if opt_r is not None:
-            ax2.plot([opt_r], [opt_tac], marker="*", color="green",
-                     markersize=16, linestyle="None")
+            ax2.plot([opt_r], [opt_tac], marker="*", markersize=17,
+                     markerfacecolor="white", markeredgecolor="#ff2e88",
+                     markeredgewidth=1.4, linestyle="None")
             ax2.annotate(f"optimum PR ≈ {opt_r:.2f}",
                          xy=(opt_r, opt_tac),
                          xytext=(opt_r + 0.15, opt_tac),
-                         fontsize=9, color="green")
+                         fontsize=9, color="#f5f5f7")
         ax2.set_xlabel("Pressure ratio (-)")
         ax2.set_ylabel("Total annualized cost ($/yr)")
         ax2.set_title("OpEx + annualized CapEx = TAC vs. pressure ratio")
