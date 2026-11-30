@@ -1,0 +1,87 @@
+/* MVR dark dashboard theme — near-black background, hot-pink accent.
+   Forces the dark palette regardless of the viewer's system theme.
+   Note: marimo 0.26 theme variables hold full colors, not HSL triplets. */
+
+:root,
+.dark {
+  color-scheme: dark;
+  --background: #0a0a0f !important;
+  --foreground: #f2f2f5 !important;
+  --card: #101018 !important;
+  --card-foreground: #f2f2f5 !important;
+  --popover: #101018 !important;
+  --popover-foreground: #f2f2f5 !important;
+  --primary: #ff2e88 !important;
+  --primary-foreground: #ffffff !important;
+  --secondary: #1b1b24 !important;
+  --secondary-foreground: #f2f2f5 !important;
+  --muted: #1b1b24 !important;
+  --muted-foreground: #a3a3b0 !important;
+  --accent: #ff2e88 !important;
+  --accent-foreground: #ffffff !important;
+  --destructive: #e5484d !important;
+  --destructive-foreground: #ffffff !important;
+  --border: #26262f !important;
+  --input: #26262f !important;
+  --ring: #ff2e88 !important;
+}
+
+body {
+  background-color: #07070c !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Markdown headings/bold otherwise stay near-black on the dark page */
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+h1,
+h2,
+h3 {
+  color: #f5f5f7 !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+}
+.prose strong,
+.prose b,
+strong {
+  color: #f5f5f7 !important;
+}
+.prose {
+  --tw-prose-headings: #f5f5f7;
+  --tw-prose-bold: #f5f5f7;
+  --tw-prose-body: #e8e8ee;
+  --tw-prose-links: #ff2e88;
+}
+
+/* Links pick up the accent */
+a {
+  color: #ff2e88;
+}
+
+/* Native selects (the preset dropdown) */
+select {
+  background-color: #101018 !important;
+  color: #f5f5f7 !important;
+  border: 1px solid #26262f !important;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+/* Range inputs (any native ones) use the accent too */
+input[type="range"] {
+  accent-color: #ff2e88;
+}
+
+/* Softer dark scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a35;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0b10;
+}
