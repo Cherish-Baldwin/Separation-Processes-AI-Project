@@ -27,6 +27,10 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt uv
+      - name: Force dark theme in the exported app
+        run: |
+          mkdir -p ~/.config/marimo
+          printf '[display]\ntheme = "dark"\n' > ~/.config/marimo/marimo.toml
       - name: Export notebook as a static WASM app
         run: marimo export html-wasm notebooks/mvr.py -o _site --mode run
       - uses: actions/configure-pages@v5
