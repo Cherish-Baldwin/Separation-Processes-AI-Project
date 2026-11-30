@@ -46,7 +46,7 @@ def _(mo):
         "to run (OpEx) but gives a tiny temperature driving force, so the "
         "heat exchanger area — and equipment cost (CapEx) — explodes. A "
         "**high** pressure ratio does the opposite. The Total Annualized "
-        "Cost plot at the bottom puts both in $/yr and finds the optimum."
+        "Cost plot puts both in $/yr and finds the optimum."
         ),
     ])
     return
@@ -204,7 +204,6 @@ def _(mo):
         value="Custom (generic defaults)",
         label="Real-world process preset — loads the sliders below",
     )
-    preset
     return (preset,)
 
 
@@ -276,17 +275,8 @@ def _(mo, preset):
 
 
 @app.cell
-def _(bpe, comp_cost, elec_price, efficiency, feed, hx_cost, mo, n_effects,
-       pressure_ratio, steam_price, t_evap, u_value, wt_in, wt_out):
-    mo.vstack([
-        mo.md("## Inputs"),
-        mo.hstack([
-            mo.vstack([feed, wt_in, wt_out, t_evap, bpe]),
-            mo.vstack([pressure_ratio, efficiency, u_value, elec_price,
-                       steam_price]),
-            mo.vstack([n_effects, hx_cost, comp_cost]),
-        ], justify="start", gap=2),
-    ])
+def _():
+    # Inputs are placed by the dashboard layout cell below.
     return
 
 
@@ -309,123 +299,180 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
 @app.cell
 def _(feasible, feed, mo, results, valid, wt_in, wt_out):
     # ---- Live process flow diagram (inline SVG, WASM-safe) ----
+    # Detailed neon PFD: vessel evaporator, centrifugal compressor,
+    # plate heat exchanger, valves and a legend — values update live.
     if results is None:
-        f_txt = p_txt = "—"
-        evap_txt = comp_txt = hx_txt = cond_txt = "—"
-        dis_txt = "discharge —"
+        f_l1 = f_l2 = ev_l1 = ev_l2 = "—"
+        cp_l1 = cp_l2 = cp_l3 = hx_l1 = hx_l2 = "—"
+        dis_l2 = cond_v = prod_v = "—"
     else:
-        dis_txt = (f"discharge {results['discharge_c']:.0f} °C, "
-                   f"{results['p2_kpa']:.0f} kPa")
-        f_txt = (f"Feed F = {feed.value:,.0f} kg/hr<br/>"
-                 f"x_in = {wt_in.value:.1f} wt%")
-        p_txt = (f"Product P = {results['product_kg_hr']:,.0f} kg/hr<br/>"
-                 f"x_out = {wt_out.value:.1f} wt%")
-        evap_txt = (f"T_boil = {results['boiling_c']:.1f} °C<br/>"
-                    f"P1 = {results['p1_kpa']:.1f} kPa")
-        comp_txt = (f"PR = {results['p2_kpa'] / results['p1_kpa']:.2f}<br/>"
-                    f"W = {results['power_kw']:,.0f} kW<br/>"
-                    f"suction = {results['suction_m3_hr']:,.0f} m³/hr")
-        hx_txt = (f"T_cond = {results['t_cond_c']:.1f} °C<br/>"
-                  + (f"A = {results['area_m2']:,.0f} m²"
-                     if results['area_m2'] is not None else "A = infeasible"))
-        cond_txt = f"Condensate out<br/>{results['vapor_kg_hr']:,.0f} kg/hr"
+        f_l1 = f"F = {feed.value:,.0f} kg/hr"
+        f_l2 = f"x_in = {wt_in.value:.1f} wt%"
+        ev_l1 = f"T_boil = {results['boiling_c']:.1f} °C"
+        ev_l2 = f"P1 = {results['p1_kpa']:.1f} kPa"
+        cp_l1 = f"PR = {results['p2_kpa'] / results['p1_kpa']:.2f}"
+        cp_l2 = f"W = {results['power_kw']:,.0f} kW"
+        cp_l3 = f"suction = {results['suction_m3_hr']:,.0f} m³/hr"
+        hx_l1 = f"T_cond = {results['t_cond_c']:.1f} °C"
+        hx_l2 = (f"A = {results['area_m2']:,.0f} m²"
+                 if results['area_m2'] is not None else "A = infeasible")
+        dis_l2 = (f"{results['discharge_c']:.0f} °C, "
+                  f"{results['p2_kpa']:.0f} kPa")
+        cond_v = f"{results['vapor_kg_hr']:,.0f} kg/hr"
+        prod_v = (f"P = {results['product_kg_hr']:,.0f} kg/hr · "
+                  f"x_out = {wt_out.value:.1f} wt%")
     svg = f"""
-    <svg viewBox="0 0 800 330" width="100%" font-family="sans-serif"
+    <svg viewBox="0 0 800 470" width="100%" font-family="sans-serif"
          font-size="13">
       <defs>
         <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3"
                 orient="auto"><path d="M0,0 L8,3 L0,6 z"
                 fill="#ff2e88"/></marker>
+        <marker id="arrL" markerWidth="8" markerHeight="8" refX="7" refY="3"
+                orient="auto"><path d="M0,0 L8,3 L0,6 z"
+                fill="#ff8ac2"/></marker>
         <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="3.2" result="b"/>
           <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
+        <clipPath id="vesselClip">
+          <rect x="200" y="112" width="86" height="206" rx="40"/>
+        </clipPath>
       </defs>
-      <rect x="0" y="0" width="800" height="330" rx="14" fill="#0b0b10"
+      <rect x="0" y="0" width="800" height="470" rx="14" fill="#0b0b10"
             stroke="#26262f"/>
-      <!-- feed -->
-      <foreignObject x="6" y="130" width="130" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="color:#e8e8ee">{f_txt}</div>
-      </foreignObject>
+      <!-- feed in -->
+      <text x="24" y="166" font-weight="bold" fill="#f5f5f7">Feed Flow</text>
+      <text x="24" y="188" fill="#e8e8ee" font-size="12">{f_l1}</text>
+      <text x="24" y="206" fill="#e8e8ee" font-size="12">{f_l2}</text>
       <g filter="url(#glow)">
-      <line x1="105" y1="155" x2="168" y2="155" stroke="#ff2e88"
+      <line x1="24" y1="228" x2="196" y2="228" stroke="#ff2e88"
             stroke-width="2.5" marker-end="url(#arr)"/>
       </g>
-      <!-- evaporator -->
-      <rect x="170" y="105" width="170" height="105" rx="10" fill="#160d13"
+      <g stroke="#ff2e88" stroke-width="2" fill="none">
+        <path d="M104,216 L104,240 L118,228 z"/>
+        <path d="M132,216 L132,240 L118,228 z"/>
+        <line x1="118" y1="216" x2="118" y2="202"/>
+      </g>
+      <!-- evaporator vessel -->
+      <rect x="200" y="112" width="86" height="206" rx="40" fill="#160d13"
             stroke="#ff2e88" stroke-width="2"/>
-      <rect x="170" y="168" width="170" height="42" rx="10" fill="#ff2e88"
-            opacity="0.30"/>
-      <text x="255" y="128" text-anchor="middle" font-weight="bold"
-            fill="#f5f5f7">EVAPORATOR</text>
-      <foreignObject x="180" y="135" width="150" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center;color:#e8e8ee">{evap_txt}</div>
-      </foreignObject>
-      <!-- product out -->
+      <g clip-path="url(#vesselClip)">
+        <rect x="200" y="248" width="86" height="70" fill="#ff2e88"
+              opacity="0.45"/>
+      </g>
+      <line x1="252" y1="140" x2="230" y2="228" stroke="#ff8ac2"
+            stroke-width="1.6" stroke-dasharray="5 4"/>
+      <text x="226" y="242" fill="#ff8ac2" font-size="12">×</text>
+      <!-- temperature badge -->
+      <line x1="288" y1="150" x2="306" y2="150" stroke="#ff8ac2"
+            stroke-width="1.6"/>
+      <circle cx="320" cy="150" r="13" fill="#0b0b10" stroke="#ff8ac2"
+              stroke-width="1.6"/>
+      <text x="320" y="154" text-anchor="middle" fill="#e8e8ee"
+            font-size="9">°C</text>
+      <text x="300" y="192" font-weight="bold" fill="#f5f5f7"
+            font-size="14">Evaporator</text>
+      <text x="300" y="216" fill="#e8e8ee" font-size="12.5">{ev_l1}</text>
+      <text x="300" y="236" fill="#e8e8ee" font-size="12.5">{ev_l2}</text>
+      <!-- vapor line over the top -->
+      <text x="330" y="48" fill="#e8e8ee">Vapor stream</text>
       <g filter="url(#glow)">
-      <line x1="255" y1="210" x2="255" y2="262" stroke="#ff8ac2"
+      <path d="M243,112 V60 H566 V112" fill="none" stroke="#ff2e88"
             stroke-width="2.5" marker-end="url(#arr)"/>
       </g>
-      <foreignObject x="180" y="268" width="180" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center;color:#e8e8ee">{p_txt}</div>
-      </foreignObject>
-      <!-- vapor to compressor -->
+      <g stroke="#ff2e88" stroke-width="2" fill="none">
+        <path d="M408,48 L408,72 L420,60 z"/>
+        <path d="M432,48 L432,72 L420,60 z"/>
+      </g>
+      <!-- centrifugal compressor -->
       <g filter="url(#glow)">
-      <line x1="340" y1="130" x2="408" y2="130" stroke="#ff2e88"
+      <polygon points="520,110 618,136 618,188 520,214" fill="#160d13"
+               stroke="#ff2e88" stroke-width="2"/>
+      </g>
+      <text x="569" y="244" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7" font-size="13.5">Centrifugal</text>
+      <text x="569" y="262" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7" font-size="13.5">Vapor Compressor</text>
+      <text x="569" y="286" text-anchor="middle" fill="#e8e8ee"
+            font-size="12">{cp_l1}</text>
+      <text x="569" y="304" text-anchor="middle" fill="#e8e8ee"
+            font-size="12">{cp_l2}</text>
+      <text x="569" y="322" text-anchor="middle" fill="#e8e8ee"
+            font-size="12">{cp_l3}</text>
+      <!-- discharge to the plate HX -->
+      <text x="652" y="104" text-anchor="middle" fill="#9a9aad"
+            font-size="11.5">discharge</text>
+      <text x="652" y="122" text-anchor="middle" fill="#e8e8ee"
+            font-size="11.5">{dis_l2}</text>
+      <g filter="url(#glow)">
+      <path d="M618,162 H656 V196 H676" fill="none" stroke="#ff2e88"
             stroke-width="2.5" marker-end="url(#arr)"/>
       </g>
-      <text x="374" y="118" text-anchor="middle" fill="#9a9aad">vapor</text>
-      <!-- compressor -->
-      <rect x="410" y="95" width="160" height="100" rx="10" fill="#160d13"
-            stroke="#ff8ac2" stroke-width="2"/>
-      <text x="490" y="118" text-anchor="middle" font-weight="bold"
-            fill="#f5f5f7">COMPRESSOR</text>
-      <foreignObject x="418" y="124" width="144" height="66">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center;color:#e8e8ee">{comp_txt}</div>
-      </foreignObject>
-      <!-- discharge to HX -->
-      <g filter="url(#glow)">
-      <line x1="570" y1="130" x2="618" y2="130" stroke="#ff2e88"
-            stroke-width="2.5" marker-end="url(#arr)"/>
-      </g>
-      <foreignObject x="548" y="86" width="130" height="36">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="color:#e8e8ee">{dis_txt}</div>
-      </foreignObject>
-      <!-- condensing HX -->
-      <rect x="620" y="105" width="170" height="105" rx="10" fill="#160d13"
+      <!-- plate heat exchanger -->
+      <rect x="680" y="168" width="86" height="164" rx="8" fill="#160d13"
             stroke="#ff2e88" stroke-width="2"/>
-      <text x="705" y="128" text-anchor="middle" font-weight="bold"
-            fill="#f5f5f7">CONDENSING HX</text>
-      <foreignObject x="630" y="135" width="150" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center;color:#e8e8ee">{hx_txt}</div>
-      </foreignObject>
+      <g stroke="#ff8ac2" stroke-width="3" opacity="0.75">
+        <line x1="694" y1="182" x2="694" y2="318"/>
+        <line x1="708" y1="182" x2="708" y2="318"/>
+        <line x1="722" y1="182" x2="722" y2="318"/>
+        <line x1="736" y1="182" x2="736" y2="318"/>
+        <line x1="750" y1="182" x2="750" y2="318"/>
+      </g>
+      <text x="723" y="358" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7" font-size="13.5">Plate Heat</text>
+      <text x="723" y="376" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7" font-size="13.5">Exchanger</text>
+      <text x="723" y="398" text-anchor="middle" fill="#e8e8ee"
+            font-size="12">{hx_l1}</text>
+      <text x="723" y="416" text-anchor="middle" fill="#e8e8ee"
+            font-size="12">{hx_l2}</text>
       <!-- condensate out -->
       <g filter="url(#glow)">
-      <line x1="705" y1="210" x2="705" y2="262" stroke="#ff8ac2"
-            stroke-width="2.5" marker-end="url(#arr)"/>
+      <line x1="766" y1="300" x2="794" y2="300" stroke="#ff8ac2"
+            stroke-width="2.5" marker-end="url(#arrL)"/>
       </g>
-      <foreignObject x="625" y="268" width="175" height="50">
-        <div xmlns="http://www.w3.org/1999/xhtml"
-             style="text-align:center;color:#e8e8ee">{cond_txt}</div>
-      </foreignObject>
-      <!-- recycled heat back to evaporator -->
-      <path d="M 705 235 L 705 300 L 300 300 L 300 214" fill="none"
-            stroke="#ff2e88" stroke-width="2" stroke-dasharray="6 4"
-            marker-end="url(#arr)"/>
-      <text x="500" y="322" text-anchor="middle" fill="#ff8ac2">
-        Q recycled — condensed vapor heats the evaporator</text>
+      <text transform="rotate(-90 786 300)" x="786" y="300"
+            text-anchor="middle" fill="#e8e8ee" font-size="11.5">Condensate
+        out · {cond_v}</text>
+      <!-- liquid flow along the bottom -->
+      <g filter="url(#glow)">
+      <path d="M243,318 V368 H723 V340" fill="none" stroke="#ff8ac2"
+            stroke-width="2.5" marker-end="url(#arrL)"/>
+      </g>
+      <g stroke="#ff8ac2" stroke-width="2" fill="none">
+        <path d="M458,356 L458,380 L470,368 z"/>
+        <path d="M482,356 L482,380 L470,368 z"/>
+      </g>
+      <text x="530" y="352" text-anchor="middle" fill="#e8e8ee">Liquid
+        Flow</text>
+      <text x="530" y="394" text-anchor="middle" fill="#9a9aad"
+            font-size="11">condensed vapor returns its heat to the
+        evaporator</text>
+      <!-- product out (tee off the bottom line) -->
+      <g filter="url(#glow)">
+      <line x1="340" y1="368" x2="340" y2="398" stroke="#ff8ac2"
+            stroke-width="2.5" marker-end="url(#arrL)"/>
+      </g>
+      <text x="340" y="422" text-anchor="middle" font-weight="bold"
+            fill="#f5f5f7" font-size="12">Product</text>
+      <text x="340" y="440" text-anchor="middle" fill="#e8e8ee"
+            font-size="11.5">{prod_v}</text>
+      <!-- legend -->
+      <line x1="24" y1="404" x2="64" y2="404" stroke="#ff2e88"
+            stroke-width="3"/>
+      <text x="72" y="408" fill="#e8e8ee" font-size="12">Vapor Flow</text>
+      <line x1="24" y1="428" x2="64" y2="428" stroke="#ff8ac2"
+            stroke-width="3"/>
+      <text x="72" y="432" fill="#e8e8ee" font-size="12">Liquid Flow</text>
+      <line x1="24" y1="452" x2="64" y2="452" stroke="#e8e8ee"
+            stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+      <text x="72" y="456" fill="#e8e8ee" font-size="12">Flow Direction</text>
     </svg>
     """
     diagram = mo.Html(svg) if results is not None else mo.md("")
-    diagram
-    return
+    return (diagram,)
 
 
 @app.cell
@@ -544,8 +591,7 @@ def _(bpe, feasible, mo, n_effects, results, valid):
                 f"electricity of \\${results['cost_year']:,.0f}/yr."
             ),
         ])
-    display
-    return
+    return (display,)
 
 
 @app.cell
@@ -567,8 +613,10 @@ def _(feasible, mo, results):
                 "COP is outside the usual 5–25 band for MVR — "
                 "double-check the inputs."
             )
-    mo.md("\n\n".join(f"⚠️ {w}" for w in warnings)) if warnings else None
-    return
+    warn_out = (
+        mo.md("\n\n".join(f"⚠️ {w}" for w in warnings)) if warnings else None
+    )
+    return (warn_out,)
 
 
 @app.cell
@@ -668,8 +716,27 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
     else:
         plot_out = None
         tac_out = None
-    plot_out
-    tac_out
+    return plot_out, tac_out
+
+
+@app.cell
+def _(bpe, comp_cost, diagram, display, elec_price, efficiency, feed,
+       hx_cost, mo, n_effects, plot_out, pressure_ratio, preset, steam_price,
+       t_evap, tac_out, u_value, warn_out, wt_in, wt_out):
+    # Dashboard layout: diagram + results + charts on the left,
+    # all controls in a Parameters panel on the right.
+    _left_items = [
+        _x for _x in (diagram, display, warn_out, plot_out, tac_out)
+        if _x is not None
+    ]
+    _left = mo.vstack(_left_items, gap=1.5)
+    _right = mo.vstack([
+        mo.md("## Parameters"),
+        preset, feed, wt_in, wt_out, t_evap, bpe, pressure_ratio,
+        efficiency, u_value, elec_price, steam_price, n_effects, hx_cost,
+        comp_cost,
+    ], gap=1)
+    mo.hstack([_left, _right], widths=[2.1, 1], gap=2, align="start")
     return
 
 
