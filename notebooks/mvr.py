@@ -30,23 +30,6 @@ def _(mo):
         'Recompression · Separation Processes</div>'
         '</div></div>'
     )
-    demo_box = mo.Html(
-        '<div style="background:#160d13;border:1px solid #ff2e88;'
-        'border-radius:12px;padding:14px 18px;color:#e8e8ee;'
-        'font-size:14.5px;line-height:1.55">'
-        '<div style="font-weight:700;color:#f5f5f7;font-size:15.5px;'
-        'margin-bottom:6px">🎤 Demo in 60 seconds — what to say</div>'
-        '1. &ldquo;Normally you boil water off with fresh steam. This '
-        'one <b>recycles its own vapor</b> instead.&rdquo; Pick the '
-        '<b>Dairy / Whey</b> preset.<br/>'
-        '2. Drag the <b>Squeeze</b> slider up: &ldquo;Squeeze harder and '
-        'the compressor uses more power — watch the first chart '
-        'climb.&rdquo;<br/>'
-        '3. &ldquo;But the heat exchanger <b>shrinks</b>. Running cost '
-        'vs. equipment cost — the star on the last chart is the cheapest '
-        'squeeze in the middle.&rdquo;'
-        '</div>'
-    )
     mo.vstack([
         header,
         mo.md(
@@ -60,7 +43,6 @@ def _(mo):
         "Squeeze hard and the electric bill climbs. The star on the last "
         "chart marks the cheapest point in between."
         ),
-        demo_box,
     ])
     return
 
