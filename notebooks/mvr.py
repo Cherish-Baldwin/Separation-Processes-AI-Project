@@ -466,7 +466,7 @@ def _(feasible, feed, mo, results, valid, wt_in, wt_out):
 
 
 @app.cell
-def _(bpe, feasible, mo, n_effects, results, valid):
+def _(feasible, mo, results, valid):
     if not valid:
         display = mo.md(
             "⚠️ **Target outlet wt% must be higher than inlet wt%** — "
@@ -697,6 +697,85 @@ def _(bpe, comp_cost, diagram, display, elec_price, efficiency, feed,
         }),
     ], gap=1)
     mo.hstack([_left, _right], widths=[2.1, 1], gap=2, align="start")
+    return
+
+
+@app.cell
+def _(mo):
+    slide2 = mo.md(
+        "### Case Study: Battery-Grade Lithium Hydroxide Refining\n\n"
+        "*Real-world industrial application*\n\n"
+        "| Item | Info |\n"
+        "|---|---|\n"
+        "| The actual chemical separation | Tesla Lithium Refinery — Robstown, Texas |\n"
+        "| 1. Feed stream | Dilute aqueous LiOH solution (leached from spodumene ore) |\n"
+        "| 2. MVR evaporator / crystallizer | Concentrates up to ~12 wt% solubility limit; precipitates crystals |\n"
+        "| 3. Purified outputs | Battery-grade LiOH·H₂O crystals + clean water condensate recycled |\n"
+        "| Capacity | ~20,000 MT/yr battery-grade LiOH·H₂O (supports ~30 GWh/yr of EV batteries) |\n"
+        "| Facility cost | $1B+ — North America's first commercial spodumene-to-LiOH refinery (operational 2026) |\n"
+        "| Water saving | ~80% less water — condensate recovery recycles distilled water directly back into the plant |\n"
+        "| Market context | China dominance — China leads global mineral refining, driving U.S. domestic MVR builds |\n"
+        "| Key equipment & market players | Industrial MVR turbo-blowers and crystallizer trains are supplied by major process equipment leaders such as Chart Industries (Howden), GEA, and Veolia |"
+    )
+    slide3 = mo.md(
+        "### Thermodynamics, Class Connection & Design Trade-Off\n\n"
+        "*Engineering principles*\n\n"
+        "**The MVR heat-integration loop:**\n\n"
+        "| Step | Info |\n"
+        "|---|---|\n"
+        "| Feed | Feed F, x_in enters the evaporator |\n"
+        "| Evaporator | T_boil = T_sat + BPE, at pressure P₁ |\n"
+        "| Product out | Concentrated product (P, x_out) |\n"
+        "| Vapor to compressor | Vapor (P₁) → Compressor: PR = P₂ / P₁, work W_s |\n"
+        "| Hot vapor to heat exchanger | Hot vapor (P₂, T₂) → Condensing heat exchanger at T_cond(P₂) |\n"
+        "| Condensate out | Clean condensate (recycled water) |\n"
+        "| Heat recycle | Recycled latent heat (Q) flows from the heat exchanger back to the evaporator |\n"
+        "| Class connection | Same pressure-shift latent heat trick as Linde Air Separation |\n\n"
+        "**The three principles:**\n\n"
+        "| # | Principle | Equation | What it means |\n"
+        "|---|---|---|---|\n"
+        "| 1 | Driving Force & Boiling Point Elevation | ΔT_approach = T_cond(P₂) − (T_evap + BPE) | Concentrated salt solutions boil hotter than pure water. BPE directly eats into your temperature driving force, requiring a higher pressure ratio. |\n"
+        "| 2 | CapEx vs. OpEx Trade-Off | HX Area: A = Q / (U · ΔT_approach) vs. Power: W_s ∝ PR^((k−1)/k) | Low PR = cheap electricity (OpEx) but massive HX area (CapEx). High PR = compact HX but rapidly climbing compressor power. |\n"
+        "| 3 | Total Annualized Cost (TAC) | TAC ($/yr) = Annualized CapEx + Electricity OpEx | Combining equipment CapEx and utility OpEx into $/yr produces a U-shaped optimization curve with a clear economic optimum PR. |"
+    )
+    slide4 = mo.md(
+        "### Live Demo: MVR Evaporator Design & Optimization App\n\n"
+        "*Interactive simulator — the calculator at the top of this page is the live demo*\n\n"
+        "| Item | Info |\n"
+        "|---|---|\n"
+        "| What it is | Browser-native Marimo WASM dashboard, hosted on GitHub Pages |\n"
+        "| Layout | 2-column dark neon UI · Live P&ID & charts on left · Reactive sliders on right · Zero server required |\n"
+        "| Live experiment | Drag Pressure Ratio down (< 5 °C warning & HX area spike) → Drag up (OpEx climbs) → Locate TAC optimum (PR ≈ 1.30) |\n\n"
+        "**The three presets:**\n\n"
+        "| Preset | Scenario | Watch for |\n"
+        "|---|---|---|\n"
+        "| 1. Lithium Hydroxide (LiOH) | 5% → 12 wt% (solubility limit) with strong hydroxide BPE (5 °C) | COP, 156 °C discharge superheat (desuperheating need), & savings vs. 3-effect steam |\n"
+        "| 2. Dairy / Whey Concentration | Heat-sensitive feed runs under vacuum at 62 °C (6% → 45%, BPE 1 °C) | Suction flow balloons to 61,700 m³/hr at 62 °C vs. 13,003 m³/hr at 80 °C |\n"
+        "| 3. Industrial Brine / ZLD (NaCl) | 10% → 26 wt% salt drives steep 7 °C BPE & lower U from fouling | Higher required PR and shifting optimum on the U-shaped TAC curve |"
+    )
+    slide5 = mo.md(
+        "### Muse (Builder) ↔ Gemini (Reviewer): Back-and-Forth Critique\n\n"
+        "*Cross-AI comparison & iteration*\n\n"
+        "| Iteration | Muse (Builder & Deployer) | Gemini (Critique & Design) | Impact on Final App |\n"
+        "|---|---|---|---|\n"
+        "| v1.0 — Plan & Build | Used /plan mode; self-caught missing T_evap & BPE; built Marimo WASM app; local preview fixed 3 UI bugs ($ math mode, hidden sliders) | Critiqued v1 code: redundant Power/Cost plots hid CapEx vs. OpEx; missing steam baseline; unblocked ΔT ≤ 0; hidden 156 °C superheat | Hand-calc validated (154.9 kW, COP 15.5); exposed major thermo gaps before public deploy |\n"
+        "| v1.1 — Physics Fix | Added U slider + log-scale HX Area (73 m²), hard ΔT ≤ 0 block, 61 °C superheat note, single-effect steam (81% saving); pushed to GitHub Pages | Reviewed live URL: pushed for 1-click industrial presets, multi-effect LP steam (1–5), TAC optimum + payback, live SVG, & suction m³/hr | Live deploy in 39s; upgraded from generic textbook calc to a real ChemE design tool |\n"
+        "| v1.2 — Real Scenarios | Built LiOH, Dairy/Whey & ZLD presets, U-shaped TAC (PR ≈ 1.30), live SVG, & 3-effect steam; honestly flagged 81% → 52% savings drop | Verified v1.2 math; prepped 3 Q&A defenses (retrofit payback, vacuum kW pricing, 10-yr CapEx); generated dark black/pink UI mockup | Realistic 3-effect comparison ($308k vs $149k/yr); dairy vacuum suction 61,700 vs 13,003 m³/hr |\n"
+        "| Final UI — Neon Polish | Built mvr-dark.css, glowing P&ID SVG, dark Matplotlib plots; refactored into 2-column layout (P&ID + charts left, sliders right) | Audited deployed code: caught duplicate title header under banner & gave projector-zoom contrast checks for live presentation | 44s deploy; looks like a custom ChemE web app while staying 100% browser-native WASM |\n\n"
+        "| Who excelled | How |\n"
+        "|---|---|\n"
+        "| Muse (execution & deployment) | Ran code locally to self-debug 3 Marimo UI glitches, automated GitHub Actions WASM deploys, enforced security (blocked plain-chat password), and stayed honest when 3-effect steam cut headline savings from 81% to 52% |\n"
+        "| Gemini (engineering critique & UX) | Caught deep ChemE gaps (CapEx/OpEx HX area, hard ΔT ≤ 0 guard, vacuum suction density, multi-effect LP steam), generated the dark neon-pink reference UI, and armed our Q&A defense on ideal-gas steam (~2–4% accuracy) & payback |"
+    )
+    mo.vstack([
+        mo.md("## Presentation Slides"),
+        mo.ui.tabs({
+            "Slide 2 · LiOH Case Study": slide2,
+            "Slide 3 · Thermodynamics": slide3,
+            "Slide 4 · Live Demo": slide4,
+            "Slide 5 · AI Critique": slide5,
+        }),
+    ])
     return
 
 
