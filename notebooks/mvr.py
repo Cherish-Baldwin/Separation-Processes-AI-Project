@@ -466,7 +466,7 @@ def _(feasible, feed, mo, results, valid, wt_in, wt_out):
 
 
 @app.cell
-def _(feasible, mo, results, valid):
+def _(bpe, feasible, mo, n_effects, results, valid):
     if not valid:
         display = mo.md(
             "⚠️ **Target outlet wt% must be higher than inlet wt%** — "
@@ -739,8 +739,8 @@ def _(mo):
         "| 3 | Total Annualized Cost (TAC) | TAC ($/yr) = Annualized CapEx + Electricity OpEx | Combining equipment CapEx and utility OpEx into $/yr produces a U-shaped optimization curve with a clear economic optimum PR. |"
     )
     slide4 = mo.md(
-        "### Live Demo: MVR Evaporator Design & Optimization App\n\n"
-        "*Interactive simulator — the calculator at the top of this page is the live demo*\n\n"
+        "### Demo: MVR Evaporator Design & Optimization App\n\n"
+        "*Interactive simulator — the calculator at the top of this page is the demo*\n\n"
         "| Item | Info |\n"
         "|---|---|\n"
         "| What it is | Browser-native Marimo WASM dashboard, hosted on GitHub Pages |\n"
@@ -763,17 +763,17 @@ def _(mo):
         "| v1.2 — Real Scenarios | Built LiOH, Dairy/Whey & ZLD presets, U-shaped TAC (PR ≈ 1.30), live SVG, & 3-effect steam; honestly flagged 81% → 52% savings drop | Verified v1.2 math; prepped 3 Q&A defenses (retrofit payback, vacuum kW pricing, 10-yr CapEx); generated dark black/pink UI mockup | Realistic 3-effect comparison ($308k vs $149k/yr); dairy vacuum suction 61,700 vs 13,003 m³/hr |\n"
         "| Final UI — Neon Polish | Built mvr-dark.css, glowing P&ID SVG, dark Matplotlib plots; refactored into 2-column layout (P&ID + charts left, sliders right) | Audited deployed code: caught duplicate title header under banner & gave projector-zoom contrast checks for live presentation | 44s deploy; looks like a custom ChemE web app while staying 100% browser-native WASM |\n\n"
         "| Who excelled | How |\n"
-        "|---|---|\n"
+        "|---|--- |\n"
         "| Muse (execution & deployment) | Ran code locally to self-debug 3 Marimo UI glitches, automated GitHub Actions WASM deploys, enforced security (blocked plain-chat password), and stayed honest when 3-effect steam cut headline savings from 81% to 52% |\n"
         "| Gemini (engineering critique & UX) | Caught deep ChemE gaps (CapEx/OpEx HX area, hard ΔT ≤ 0 guard, vacuum suction density, multi-effect LP steam), generated the dark neon-pink reference UI, and armed our Q&A defense on ideal-gas steam (~2–4% accuracy) & payback |"
     )
     mo.vstack([
         mo.md("## Presentation Slides"),
         mo.ui.tabs({
-            "Slide 2 · LiOH Case Study": slide2,
-            "Slide 3 · Thermodynamics": slide3,
-            "Slide 4 · Live Demo": slide4,
-            "Slide 5 · AI Critique": slide5,
+            "LiOH Case Study": slide2,
+            "Thermodynamics": slide3,
+            "Demo": slide4,
+            "AI Critique": slide5,
         }),
     ])
     return
@@ -785,11 +785,11 @@ def _(mo):
         "## How it works — in 3 steps\n\n"
         "1. **Boil the water off.** Only water leaves as vapor — the "
         "solids stay behind, so the liquid left gets stronger. Feed at "
-        "10% going to 40% means three quarters of it boils off.\n"
+        "10% going to 40% means three quarters of it boils off.\n\n"
         "2. **Squeeze the vapor, reuse its heat.** The compressor "
         "squeezes the vapor so it condenses hotter, and that heat boils "
         "off more water. The vapor just has to stay hotter than the "
-        "liquid, or no heat flows.\n"
+        "liquid, or no heat flows.\n\n"
         "3. **Find the cheapest squeeze.** Squeeze gently and the heat "
         "exchanger has to be huge; squeeze hard and the electric bill "
         "climbs. The star on the last chart is the cheapest point in "
