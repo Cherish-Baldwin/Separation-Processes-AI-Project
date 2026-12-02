@@ -36,15 +36,19 @@ def _(mo):
         'font-size:14.5px;line-height:1.55">'
         '<div style="font-weight:700;color:#f5f5f7;font-size:15.5px;'
         'margin-bottom:6px">🎤 Demo in 60 seconds — what to say</div>'
-        '1. &ldquo;Normally you boil water off with fresh steam. This '
-        'one <b>recycles its own vapor</b> instead.&rdquo; Pick the '
-        '<b>Dairy / Whey</b> preset.<br/>'
-        '2. Drag the <b>Squeeze</b> slider up: &ldquo;Squeeze harder and '
-        'the compressor uses more power — watch the first chart '
+        '1. &ldquo;An evaporator normally boils water off with fresh steam. '
+        'This one <b>recycles its own vapor</b> instead.&rdquo; Pick the '
+        '<b>Dairy / Whey</b> preset — a real process, concentrating whey '
+        'under vacuum so the heat doesn&rsquo;t damage it.<br/>'
+        '2. Drag the <b>pressure ratio</b> up: &ldquo;Squeeze the vapor '
+        'harder and the compressor uses more power — watch the first chart '
         'climb.&rdquo;<br/>'
-        '3. &ldquo;But the heat exchanger <b>shrinks</b>. Running cost '
-        'vs. equipment cost — the star on the last chart is the cheapest '
-        'squeeze in the middle.&rdquo;'
+        '3. &ldquo;But look at the second chart — the heat exchanger '
+        '<b>shrinks</b>. That&rsquo;s the whole trade-off: running cost vs. '
+        'equipment cost.&rdquo;<br/>'
+        '4. Point at the star on the last chart: &ldquo;Add both costs '
+        'together and there&rsquo;s a <b>cheapest squeeze</b> in the '
+        'middle. That&rsquo;s the design you&rsquo;d actually build.&rdquo;'
         '</div>'
     )
     mo.vstack([
@@ -55,10 +59,11 @@ def _(mo):
         "steam, this machine recycles its own vapor — a compressor "
         "squeezes it so it gets hotter, and that heat does the boiling. "
         "You pay for a little electricity instead of a lot of steam.\n\n"
-        "**Try it:** pick a real process, then drag the **Squeeze** "
-        "slider. Squeeze gently and the heat exchanger has to be huge. "
-        "Squeeze hard and the electric bill climbs. The star on the last "
-        "chart marks the cheapest point in between."
+        "**Try it:** pick a real process in the Controls panel, then drag "
+        "the **pressure ratio** slider. Squeeze gently and running costs "
+        "stay low but the heat exchanger has to be huge. Squeeze hard and "
+        "the exchanger shrinks but the electric bill climbs. The star on "
+        "the last chart marks the cheapest point in between."
         ),
         demo_box,
     ])
@@ -247,37 +252,45 @@ def _(mo, preset):
             hx_cost=2500, comp_cost=1800),
     }
     v = presets[preset.value]
-    # Demo sliders — the only ones you need to touch in class.
     feed = mo.ui.slider(100, 20000, step=100, value=v["feed"],
-                        label="Feed — how much liquid comes in (kg/hr)",
+                        label="Feed flow — how much liquid comes in (kg/hr)",
                         show_value=True)
     wt_in = mo.ui.slider(1, 40, step=0.5, value=v["wt_in"],
-                         label="Starting strength (wt%)",
+                         label="Inlet concentration — how strong it starts (wt%)",
                          show_value=True)
     wt_out = mo.ui.slider(5, 70, step=0.5, value=v["wt_out"],
-                          label="Target strength (wt%)",
+                          label="Outlet concentration — how strong you want it (wt%)",
                           show_value=True)
     t_evap = mo.ui.slider(60, 100, step=1, value=v["t_evap"],
-                          label="Boiling temperature (°C)",
+                          label="Evaporation temperature (°C)",
                           show_value=True)
     bpe = mo.ui.slider(0, 10, step=0.5, value=v["bpe"],
-                       label="Boiling-point bump (°C) — solids push the boiling point up",
+                       label="Boiling point elevation (°C) — dissolved solids make it boil hotter",
                        show_value=True)
     pressure_ratio = mo.ui.slider(1.2, 3.0, step=0.05, value=v["pr"],
-                                  label="Squeeze — how hard the compressor squeezes the vapor",
+                                  label="Pressure ratio — how hard the compressor squeezes",
                                   show_value=True)
+    efficiency = mo.ui.slider(0.60, 0.90, step=0.01, value=v["eff"],
+                              label="Compressor efficiency",
+                              show_value=True)
+    u_value = mo.ui.slider(1.5, 3.0, step=0.1, value=v["u"],
+                           label="Heat transfer coefficient U (kW/m²·K) — how easily heat gets through the exchanger wall",
+                           show_value=True)
     elec_price = mo.ui.slider(0.05, 0.30, step=0.01, value=v["elec"],
                               label="Electricity price ($/kWh)",
                               show_value=True)
-    # Fixed for the demo — sensible values loaded from the preset above,
-    # not sliders: compressor efficiency, heat-transfer U, steam price,
-    # steam-evaporator size, and equipment costs.
-    efficiency = v["eff"]
-    u_value = v["u"]
-    steam_price = v["steam"]
-    n_effects = v["n_eff"]
-    hx_cost = v["hx_cost"]
-    comp_cost = v["comp_cost"]
+    steam_price = mo.ui.slider(15, 35, step=1, value=v["steam"],
+                               label="Steam price ($/tonne) — for the comparison",
+                               show_value=True)
+    n_effects = mo.ui.slider(1, 5, step=1, value=v["n_eff"],
+                             label="Steam evaporator size (number of effects)",
+                             show_value=True)
+    hx_cost = mo.ui.slider(1000, 3000, step=100, value=v["hx_cost"],
+                           label="Heat exchanger cost ($/m²)",
+                           show_value=True)
+    comp_cost = mo.ui.slider(1000, 2500, step=100, value=v["comp_cost"],
+                             label="Compressor cost ($/kW)",
+                             show_value=True)
     return (bpe, comp_cost, elec_price, efficiency, feed, hx_cost, n_effects,
             pressure_ratio, steam_price, t_evap, u_value, wt_in, wt_out)
 
@@ -296,9 +309,9 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
     if valid:
         results = compute_mvr(
             feed.value, wt_in.value, wt_out.value, pressure_ratio.value,
-            efficiency, elec_price.value, t_evap.value, bpe.value,
-            u_value, steam_price, n_effects,
-            hx_cost, comp_cost,
+            efficiency.value, elec_price.value, t_evap.value, bpe.value,
+            u_value.value, steam_price.value, n_effects.value,
+            hx_cost.value, comp_cost.value,
         )
     feasible = results is not None and results["approach_c"] > 0
     return feasible, results, valid
@@ -523,21 +536,35 @@ def _(bpe, feasible, mo, n_effects, results, valid):
             )
 
         display = mo.vstack([
-            mo.md("## Results — the 6 numbers that matter"),
+            mo.md("## Results"),
             _row([
-                _card("Water boiled off",
+                _card("Water evaporated",
                       f"{results['vapor_kg_hr']:,.0f}" + _unit("kg/hr")),
+                _card("Product out",
+                      f"{results['product_kg_hr']:,.0f}" + _unit("kg/hr")),
                 _card("Compressor power",
                       f"{results['power_kw']:,.0f}" + _unit("kW")),
-                _card("Heat exchanger size",
-                      f"{results['area_m2']:,.0f}" + _unit("m²")),
+                _card("COP", f"{results['cop']:.1f}"),
             ]),
             _row([
-                _card("Total cost per year",
+                _card("Temperature lift",
+                      f"{results['lift_c']:.1f}" + _unit("°C")),
+                _card("Temp. driving force",
+                      f"{results['approach_c']:.1f}" + _unit("°C")),
+                _card("Heat exchanger area",
+                      f"{results['area_m2']:,.0f}" + _unit("m²")),
+                _card("Energy per tonne",
+                      f"{results['specific_kwh_per_t']:.1f}"
+                      + _unit("kWh/tonne")),
+                _card("Electricity cost",
+                      f"${results['cost_hr']:,.2f}" + _unit("/hr")),
+            ]),
+            _row([
+                _card("Vapor flow into compressor",
+                      f"{results['suction_m3_hr']:,.0f}" + _unit("m³/hr")),
+                _card("Total yearly cost (TAC)",
                       f"${results['tac_year']:,.0f}" + _unit("/yr")),
-                _card("Cheaper than steam",
-                      f"{results['savings_pct']:.0f}" + _unit("%")),
-                _card("Pays for itself in",
+                _card("Payback vs steam",
                       (f"{results['payback_years']:.1f}" + _unit("yr")
                        if results['payback_years'] is not None else "—")),
             ]),
@@ -545,19 +572,34 @@ def _(bpe, feasible, mo, n_effects, results, valid):
                 f"The liquid boils at **{results['boiling_c']:.1f} °C**. "
                 f"After the squeeze, the vapor condenses at "
                 f"**{results['t_cond_c']:.1f} °C** — that "
-                f"**{results['approach_c']:.1f} °C gap** is what pushes "
-                f"heat back into the evaporator."
+                f"**{results['approach_c']:.1f} °C gap** is the driving "
+                f"force that pushes heat back into the evaporator. Running "
+                f"8,000 hr/yr, the electricity costs "
+                f"**\\${results['cost_year']:,.0f}/yr**."
+            ),
+            mo.md(
+                f"One thing to notice: the vapor leaves the compressor at "
+                f"**{results['discharge_c']:.0f} °C** — about "
+                f"**{results['superheat_c']:.0f} °C hotter** than it needs "
+                f"to be (called *superheat*). Real plants spray in a "
+                f"little water to cool it, because extra-hot vapor gives "
+                f"up its heat poorly. The compressor also has to swallow "
+                f"**{results['suction_m3_hr']:,.0f} m³/hr** of very thin "
+                f"vapor — that's why these compressors are physically so "
+                f"big."
             ),
             mo.md(
                 f"**Why MVR?** A normal steam evaporator "
-                f"({n_effects}-effect) doing the same job would burn "
+                f"({n_effects.value}-effect) doing the same job would burn "
                 f"**\\${results['steam_cost_year']:,.0f}/yr** of steam. "
                 f"This one runs on "
                 f"**\\${results['cost_year']:,.0f}/yr** of electricity — "
-                f"**{results['savings_pct']:.0f}% cheaper**."
+                f"**{results['savings_pct']:.0f}% cheaper** — so the "
+                f"equipment pays for itself in "
+                f"**{results['payback_years']:.1f} years**."
                 if results['payback_years'] is not None else
                 f"**Why MVR?** A normal steam evaporator "
-                f"({n_effects}-effect) doing the same job would burn "
+                f"({n_effects.value}-effect) doing the same job would burn "
                 f"**\\${results['steam_cost_year']:,.0f}/yr** of steam, vs "
                 f"**\\${results['cost_year']:,.0f}/yr** of electricity "
                 f"for MVR."
@@ -611,10 +653,10 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
         })
         ratios = [1.2 + 0.05 * i for i in range(37)]
         sweep = [compute_mvr(feed.value, wt_in.value, wt_out.value, r,
-                             efficiency, elec_price.value,
-                             t_evap.value, bpe.value, u_value,
-                             steam_price, n_effects,
-                             hx_cost, comp_cost)
+                             efficiency.value, elec_price.value,
+                             t_evap.value, bpe.value, u_value.value,
+                             steam_price.value, n_effects.value,
+                             hx_cost.value, comp_cost.value)
                  for r in ratios]
         # pressure ratio below which the driving force drops under 5 deg C
         weak = [r for r, s in zip(ratios, sweep) if s["approach_c"] < 5]
@@ -628,10 +670,10 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
                        linewidth=1, alpha=0.65)
 
         cur = compute_mvr(feed.value, wt_in.value, wt_out.value,
-                          pressure_ratio.value, efficiency,
+                          pressure_ratio.value, efficiency.value,
                           elec_price.value, t_evap.value, bpe.value,
-                          u_value, steam_price, n_effects,
-                          hx_cost, comp_cost)
+                          u_value.value, steam_price.value, n_effects.value,
+                          hx_cost.value, comp_cost.value)
 
         axes[0].plot(ratios, [s["power_kw"] for s in sweep],
                      color="#ff2e88", linewidth=2)
@@ -640,7 +682,7 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
                      markeredgecolor="white", linestyle="None")
         axes[0].set_xlabel("Pressure ratio (-)")
         axes[0].set_ylabel("Compressor power (kW)")
-        axes[0].set_title("More squeeze = more power")
+        axes[0].set_title("Running cost: compressor power")
 
         areas = [s["area_m2"] if s["area_m2"] is not None else float("nan")
                  for s in sweep]
@@ -652,7 +694,7 @@ def _(bpe, comp_cost, compute_mvr, elec_price, efficiency, feed, hx_cost,
         axes[1].set_yscale("log")
         axes[1].set_xlabel("Pressure ratio (-)")
         axes[1].set_ylabel("Heat exchanger area (m², log scale)")
-        axes[1].set_title("More squeeze = smaller heat exchanger")
+        axes[1].set_title("Equipment size: heat exchanger area")
         fig.tight_layout()
         plot_out = fig
 
@@ -703,14 +745,14 @@ def _(bpe, comp_cost, diagram, display, elec_price, efficiency, feed,
     ]
     _left = mo.vstack(_left_items, gap=1.5)
     _right = mo.vstack([
-        mo.md("## Try it — start here"),
-        mo.md("**These 5 tell the whole story.** The rest is "
-              "already set for you."),
+        mo.md("## Controls"),
+        mo.md("**Start here — these 5 tell the whole story:**"),
         preset, feed, wt_in, wt_out, pressure_ratio,
         mo.accordion({
-            "Advanced — you don't need these for the demo":
+            "More settings — temperatures, prices, equipment costs":
                 mo.vstack([
-                    t_evap, bpe, elec_price,
+                    t_evap, bpe, efficiency, u_value, elec_price,
+                    steam_price, n_effects, hx_cost, comp_cost,
                 ]),
         }),
     ], gap=1)
@@ -721,24 +763,43 @@ def _(bpe, comp_cost, diagram, display, elec_price, efficiency, feed,
 @app.cell
 def _(mo):
     mo.md(
-        "## How it works — in 3 steps\n\n"
-        "1. **Boil the water off.** Only water leaves as vapor — the "
-        "solids stay behind, so the liquid left gets stronger. Feed at "
-        "10% going to 40% means three quarters of it boils off.\n"
-        "2. **Squeeze the vapor, reuse its heat.** The compressor "
-        "squeezes the vapor so it condenses hotter, and that heat boils "
-        "off more water. The vapor just has to stay hotter than the "
-        "liquid, or no heat flows.\n"
-        "3. **Find the cheapest squeeze.** Squeeze gently and the heat "
-        "exchanger has to be huge; squeeze hard and the electric bill "
-        "climbs. The star on the last chart is the cheapest point in "
-        "between.\n\n"
+        "## How it works — the simple version\n\n"
+        "1. **Split the feed.** The dissolved solids stay in the liquid — "
+        "only water leaves as vapor. So if the feed is 10% solids and you "
+        "want 40%, only a quarter of the feed stays behind as product; "
+        "the other three quarters boil off.\n"
+        "2. **Boil it.** The liquid boils at the temperature you set — "
+        "plus a little extra, because dissolved solids raise the boiling "
+        "point (that's the *boiling point elevation*).\n"
+        "3. **Squeeze the vapor.** The compressor raises the vapor's "
+        "pressure, and higher pressure means it condenses at a higher "
+        "temperature. Squeeze more → hotter vapor → a bigger temperature "
+        "gap to work with.\n"
+        "4. **Recycle the heat.** The hot vapor condenses in the heat "
+        "exchanger, and its heat boils off more water. The temperature "
+        "gap between the vapor and the liquid is the *driving force* — "
+        "it has to stay positive, or heat can't flow and the design is "
+        "impossible.\n"
+        "5. **Count the cost.** The compressor runs on electricity. "
+        "*Total yearly cost* (TAC) = the electric bill + the equipment "
+        "cost spread over 10 years. Squeeze too gently and you need a "
+        "giant heat exchanger; squeeze too hard and the electric bill "
+        "explodes. The star on the chart is the cheapest point in "
+        "between — and **COP** is just a score for efficiency: heat "
+        "recycled ÷ electricity put in. Bigger is better.\n\n"
         "## Assumptions — kept simple on purpose\n\n"
-        "- One evaporator, running steady, feed already at boiling "
-        "temperature\n"
-        "- Only water evaporates — the solids stay in the liquid\n"
-        "- Simple textbook math for comparing designs, not for building "
-        "a real plant; equipment costs are rough, spread over 10 years\n\n"
+        "- One evaporator, running steady, and the feed arrives already "
+        "at its boiling temperature\n"
+        "- Only water evaporates — the solids stay in the liquid and "
+        "nothing crystallizes out\n"
+        "- The math uses simple textbook formulas instead of full steam "
+        "tables — great for comparing designs, not for building a real "
+        "plant\n"
+        "- Equipment prices are rough installed costs, spread evenly "
+        "over 10 years\n"
+        "- The presets are realistic examples (real plants vary — e.g. "
+        "LiOH stops dissolving around 11–16 wt% and NaCl around "
+        "26–28 wt%, which is why those presets stop where they do)\n\n"
         "*Built with [marimo](https://marimo.io) — this page is a Python "
         "notebook running entirely in your browser.*"
     )
