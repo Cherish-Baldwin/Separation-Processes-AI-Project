@@ -763,10 +763,23 @@ def _(mo):
         "| v1.2 — Real Scenarios | Built LiOH, Dairy/Whey & ZLD presets, U-shaped TAC (PR ≈ 1.30), live SVG, & 3-effect steam; honestly flagged 81% → 52% savings drop | Verified v1.2 math; prepped 3 Q&A defenses (retrofit payback, vacuum kW pricing, 10-yr CapEx); generated dark black/pink UI mockup | Realistic 3-effect comparison ($308k vs $149k/yr); dairy vacuum suction 61,700 vs 13,003 m³/hr |\n"
         "| Final UI — Neon Polish | Built mvr-dark.css, glowing P&ID SVG, dark Matplotlib plots; refactored into 2-column layout (P&ID + charts left, sliders right) | Audited deployed code: caught duplicate title header under banner & gave projector-zoom contrast checks for live presentation | 44s deploy; looks like a custom ChemE web app while staying 100% browser-native WASM |\n\n"
         "| Who excelled | How |\n"
-        "|---|--- |\n"
+        "|---|---|\n"
         "| Muse (execution & deployment) | Ran code locally to self-debug 3 Marimo UI glitches, automated GitHub Actions WASM deploys, enforced security (blocked plain-chat password), and stayed honest when 3-effect steam cut headline savings from 81% to 52% |\n"
         "| Gemini (engineering critique & UX) | Caught deep ChemE gaps (CapEx/OpEx HX area, hard ΔT ≤ 0 guard, vacuum suction density, multi-effect LP steam), generated the dark neon-pink reference UI, and armed our Q&A defense on ideal-gas steam (~2–4% accuracy) & payback |"
     )
+    video_tab = mo.vstack([
+        mo.md("### Pre-Presentation"),
+        mo.Html(
+            '<iframe width="100%" '
+            'style="aspect-ratio:16/9;border:0;border-radius:12px" '
+            'src="https://www.youtube.com/embed/_iTCmqo3lKM" '
+            'title="Pre-Presentation" '
+            'allow="accelerometer; autoplay; clipboard-write; '
+            'encrypted-media; gyroscope; picture-in-picture" '
+            'allowfullscreen></iframe>'
+        ),
+        mo.md("[Watch on YouTube](https://youtu.be/_iTCmqo3lKM)"),
+    ])
     mo.vstack([
         mo.md("## Presentation Slides"),
         mo.ui.tabs({
@@ -774,6 +787,7 @@ def _(mo):
             "Thermodynamics": slide3,
             "Demo": slide4,
             "AI Critique": slide5,
+            "Pre-Presentation": video_tab,
         }),
     ])
     return
@@ -785,11 +799,11 @@ def _(mo):
         "## How it works — in 3 steps\n\n"
         "1. **Boil the water off.** Only water leaves as vapor — the "
         "solids stay behind, so the liquid left gets stronger. Feed at "
-        "10% going to 40% means three quarters of it boils off.\n\n"
+        "10% going to 40% means three quarters of it boils off.\n"
         "2. **Squeeze the vapor, reuse its heat.** The compressor "
         "squeezes the vapor so it condenses hotter, and that heat boils "
         "off more water. The vapor just has to stay hotter than the "
-        "liquid, or no heat flows.\n\n"
+        "liquid, or no heat flows.\n"
         "3. **Find the cheapest squeeze.** Squeeze gently and the heat "
         "exchanger has to be huge; squeeze hard and the electric bill "
         "climbs. The star on the last chart is the cheapest point in "
