@@ -827,6 +827,8 @@ def _(mo):
         "**[7:40]** our generation apparently. So put it in dark mode. And then the other thing is",
         "**[7:48]** that everyone li everything lives in one browser link. Um so there's really no slides needed. We wanted to make this um",
         "**[7:56]** just one single sheet um really gets to the point. And so yeah, that was kind of like the process of how we did this.",
+        "**[8:05]** Perfect. Thank you. That wasn't too bad.",
+        "**[8:11]** No. Did I sound bad? Snow. No.",
     ])
     video_tab = mo.vstack([
         mo.md("### Pre-Presentation"),
